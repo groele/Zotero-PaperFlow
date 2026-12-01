@@ -1,11 +1,18 @@
 /**
  * Zotero PaperFlow - Bootstrap Entry
- * Supports Zotero 7+ & Zotero 10 (Gecko 102/115/128+ bootstrap architecture)
+ * Supports Zotero 10 ~ 12 (Gecko 153+ modern bootstrap architecture)
  */
 
 if (typeof Zotero === 'undefined') {
   var Zotero;
 }
+
+const {
+  Cc: _Cc,
+  Ci: _Ci,
+  ChromeUtils: _ChromeUtils,
+  Services: _Services,
+} = globalThis;
 
 var chromeHandle;
 var startupGeneration = 0;
@@ -116,8 +123,8 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
     }
     if (generation !== startupGeneration) return;
 
-    var aomStartup = Components.classes['@mozilla.org/addons/addon-manager-startup;1'].getService(
-      Components.interfaces.amIAddonManagerStartup
+    var aomStartup = _Cc['@mozilla.org/addons/addon-manager-startup;1'].getService(
+      _Ci.amIAddonManagerStartup
     );
     var manifestURI = Services.io.newURI(rootURI + 'manifest.json');
     chromeHandle = aomStartup.registerChrome(manifestURI, [
@@ -169,8 +176,8 @@ async function shutdown({ id, version, resourceURI, rootURI }, reason) {
       Services?.obs?.notifyObservers?.(null, 'startupcache-invalidate', null);
     } catch (_) {}
     if (typeof Zotero === 'undefined') {
-      Zotero = Components.classes['@zotero.org/Zotero;1'].getService(
-        Components.interfaces.nsISupports
+      Zotero = _Cc['@zotero.org/Zotero;1'].getService(
+        _Ci.nsISupports
       ).wrappedJSObject;
     }
     await Zotero?.ResearchFlow?.shutdown?.();

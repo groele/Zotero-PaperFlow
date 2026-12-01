@@ -102,6 +102,8 @@ researchflow-pref-build-date-label = 构建日期
 researchflow-pref-package-label = 官方安装包
 researchflow-pref-repo-label = 开源仓库
 researchflow-pref-btn-export-diag = 🔍 导出脱敏运行诊断报告 (用于跨设备排查与技术支持)
+researchflow-pref-btn-reset-defaults = ↺ 恢复所有偏好为默认设置
+researchflow-pref-reset-done = 已恢复所有偏好为默认设置。
 
 # Dynamic Settings Field Keys
 researchflow-pref-field-window-mode-label = 工作区默认打开形态
@@ -178,4 +180,9 @@ researchflow-pref-field-auto-sync-desc = 在已配置有效 WebDAV 或 GitHub �
 
 researchflow-pref-field-auto-backup-on-save-label = 本地科研数据保存时自动轮转生成安全灾备快照
 researchflow-pref-field-auto-backup-on-save-desc = 本地每次提交保存时，自动在 Zotero 数据目录维护多份滚动版本历史快照，防止断电等意外导致数据损坏。
+
+researchflow-pref-field-import-mode-label = 外部备份导入默认策略
+researchflow-pref-field-import-mode-desc = 从 JSON 备份文件恢复数据时采用的合并机制。
+researchflow-pref-opt-import-mode-merge = 🔀 增量安全合并 (按更新时间戳保留更新记录，保留现有独有手稿)
+researchflow-pref-opt-import-mode-overwrite = ⚠️ 完全覆盖模式 (清空当前全部手稿与投稿记录，严格以导入文件为准)
 

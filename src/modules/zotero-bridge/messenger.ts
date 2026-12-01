@@ -114,6 +114,9 @@ export const bridgeMessengerMethods = {
           document.documentElement.classList.toggle('compact-mode', isCompact);
           document.body?.classList?.toggle('compact-mode', isCompact);
         }
+        if (data.key === 'language' || data.key === 'theme') {
+          window.dispatchEvent(new CustomEvent('researchflow:prefs-updated', { detail: { [data.key]: data.value } }));
+        }
       }
 
       if (data.type === 'RESEARCHFLOW_COLLECTION_UPDATED') {
@@ -216,6 +219,9 @@ export const bridgeMessengerMethods = {
               const isCompact = Boolean(val);
               document.documentElement.classList.toggle('compact-mode', isCompact);
               document.body?.classList?.toggle('compact-mode', isCompact);
+            }
+            if (key === 'language' || key === 'theme') {
+              window.dispatchEvent(new CustomEvent('researchflow:prefs-updated', { detail: { [key]: val } }));
             }
           }
         }, this._directPrefObserverSymbol);

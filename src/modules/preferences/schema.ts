@@ -194,9 +194,10 @@ export const FIELDS: Record<string, any[]> = {
       l10nDesc: 'researchflow-pref-field-default-rebuttal-export-format-desc',
       type: 'select',
       options: [
-        ['latex', 'LaTeX 论文审稿回复专用模板 (.tex)', 'researchflow-pref-opt-rebuttal-format-latex'],
-        ['markdown', 'Markdown 标准格式 (.md，兼容 Typora 与 Obsidian)', 'researchflow-pref-opt-rebuttal-format-markdown'],
-        ['html', 'HTML 打印就绪回复信 (.html)', 'researchflow-pref-opt-rebuttal-format-html']
+        ['latex', '📄 LaTeX 宏包答复信 (.tex with tcolorbox)', 'researchflow-pref-opt-rebuttal-format-latex'],
+        ['word', '📝 Word / 富文本带格式 (可在 Word/WPS 中直接编辑)', 'researchflow-pref-opt-rebuttal-format-word'],
+        ['md', '📑 学术 Markdown 模版 (.md)', 'researchflow-pref-opt-rebuttal-format-md'],
+        ['table', '📊 意见与修改汇总表 (Markdown Table)', 'researchflow-pref-opt-rebuttal-format-table']
       ]
     },
     {

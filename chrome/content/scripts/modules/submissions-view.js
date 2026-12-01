@@ -558,12 +558,26 @@
     document.getElementById("sub-edit-title")?.focus();
     return false;
   }
-  function openSubmissionForEditing(sub, options = {}) {
+  function openSubmissionForEditing(subOrId, options = {}) {
+    const w = window;
+    const g2 = typeof globalThis !== "undefined" ? globalThis : w;
+    const database = w.db || g2.db || (typeof db !== "undefined" ? db : null);
+    const sub = typeof subOrId === "string" ? (database?.submissions || []).find((item) => item.id === subOrId) : subOrId;
+    if (!sub) {
+      showGlobalToast(t("submissionNotFound"), "error");
+      return;
+    }
     if (!canLeaveSubmissionEditor()) return;
     clearSubmissionAutoSave();
     setSelectedSubmissionId(sub.id);
-    const w = window;
-    w.renderSubmissions?.();
+    if (options.switchView) {
+      if (typeof w.activateWorkspaceView === "function") {
+        w.activateWorkspaceView("view-submissions");
+      } else {
+        document.querySelector('.nav-item[data-view="view-submissions"]')?.click();
+      }
+    }
+    w.renderSubmissions?.({ refreshDetails: false });
     w.renderSubmissionDetails?.(sub);
     if (options.focusEditCenter) {
       requestAnimationFrame(focusSubmissionEditCenter);
@@ -1209,6 +1223,7 @@
   `);
     let defaultFormat = typeof ZoteroBridge !== "undefined" ? ZoteroBridge.getPref("defaultRebuttalExportFormat", "word") : db?.settings?.defaultRebuttalExportFormat || "word";
     if (defaultFormat === "markdown") defaultFormat = "md";
+    if (defaultFormat === "html") defaultFormat = "word";
     let currentFormat = ["word", "md", "latex", "table", "cover"].includes(defaultFormat) ? defaultFormat : "word";
     const previewArea = document.getElementById("rebuttal-export-preview");
     const wordBox = document.getElementById("rebuttal-word-preview-box");

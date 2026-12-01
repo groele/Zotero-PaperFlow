@@ -66,12 +66,31 @@ export function canLeaveSubmissionEditor(): boolean {
   return false;
 }
 
-export function openSubmissionForEditing(sub: any, options: { focusEditCenter?: boolean } = {}): void {
+export function openSubmissionForEditing(
+  subOrId: any,
+  options: { switchView?: boolean; focusEditCenter?: boolean } = {}
+): void {
+  const w = window as any;
+  const g = typeof globalThis !== 'undefined' ? (globalThis as any) : w;
+  const database = w.db || g.db || (typeof db !== 'undefined' ? db : null);
+  const sub = typeof subOrId === 'string'
+    ? (database?.submissions || []).find((item: any) => item.id === subOrId)
+    : subOrId;
+  if (!sub) {
+    showGlobalToast(t('submissionNotFound'), 'error');
+    return;
+  }
   if (!canLeaveSubmissionEditor()) return;
   clearSubmissionAutoSave();
   setSelectedSubmissionId(sub.id);
-  const w = window as any;
-  w.renderSubmissions?.();
+  if (options.switchView) {
+    if (typeof w.activateWorkspaceView === 'function') {
+      w.activateWorkspaceView('view-submissions');
+    } else {
+      (document.querySelector('.nav-item[data-view="view-submissions"]') as HTMLElement | null)?.click();
+    }
+  }
+  w.renderSubmissions?.({ refreshDetails: false });
   w.renderSubmissionDetails?.(sub);
   if (options.focusEditCenter) {
     requestAnimationFrame(focusSubmissionEditCenter);

@@ -54,7 +54,7 @@
         <div class="logo-orb" aria-hidden="true"></div>
         <div>
           <h2>Zotero PaperFlow</h2>
-          <span class="version">v17.0.1 Zotero</span>
+          <span class="version">v17.0.2 Zotero</span>
         </div>
       </div>
     </aside>
@@ -137,7 +137,7 @@
           </div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <div id="zotero-collection-filter-container" style="display:none; align-items:center; gap:6px;">
-              <label for="sel-zotero-collection-filter" style="font-size:12px; color:hsl(var(--text-secondary)); font-weight:500;">📁 分类:</label>
+              <label for="sel-zotero-collection-filter" id="zotero-collection-filter-label" style="font-size:12px; color:hsl(var(--text-secondary)); font-weight:500;">📁 分类:</label>
               <select id="sel-zotero-collection-filter" style="font-size:12px; padding:4px 8px; border-radius:6px; background:var(--input-bg); color:hsl(var(--text-primary)); border:1px solid var(--input-border); outline:none;">
                 <option value="">全部文献分类</option>
               </select>
@@ -219,8 +219,8 @@
           <div class="glass-panel submission-list-card">
             <div class="submission-list-head">
               <div>
-                <h3>Active Submissions</h3>
-                <p class="text-muted">Select a row or its edit button; the right panel opens the editor under Workflow Context.</p>
+                <h3 id="submissions-list-title">Active Submissions</h3>
+                <p class="text-muted" id="submissions-list-help">Select a row or its edit button; the right panel opens the editor under Workflow Context.</p>
               </div>
             </div>
             <div class="submission-search-tools" role="search" aria-labelledby="submission-search-label">
@@ -296,15 +296,15 @@
 </div>
 <div>
 
-<h3>Distributed Cloud Storage Routing</h3>
-<p class="text-muted">Choose where the Zotero PaperFlow metadata database is synchronized.</p>
+<h3 id="settings-routing-title">Distributed Cloud Storage Routing</h3>
+<p class="text-muted" id="settings-routing-help">Choose where the Zotero PaperFlow metadata database is synchronized.</p>
 </div>
 </div>
 <div class="settings-route-flow">
 <div class="settings-route-step">
 
 <div class="form-group">
-<label for="route-db">Database JSON Sync Destination</label>
+<label for="route-db" id="settings-route-db-label">Database JSON Sync Destination</label>
 <select id="route-db">
 <option value="local">None (Local Cache Only)</option>
 <option value="webdav">WebDAV Drive (Jianguoyun, Nextcloud)</option>
@@ -374,26 +374,27 @@
 </div>
 <div>
 
-<h3>WebDAV Credentials</h3>
+<h3 id="settings-webdav-title">WebDAV Credentials</h3>
 <p class="text-muted" id="settings-webdav-help">Connect a private WebDAV folder for the database JSON.</p>
 </div>
 </div>
 <div class="settings-credential-grid settings-credential-grid-webdav">
 <div class="form-group settings-field-wide">
-<label for="webdav-url">WebDAV Server Base URL</label>
+<label for="webdav-url" id="settings-webdav-url-label">WebDAV Server Base URL</label>
 <input id="webdav-url" placeholder="https://dav.jianguoyun.com/dav" type="text"/>
 </div>
 <div class="form-group">
-<label for="webdav-username">Username / Email</label>
+<label for="webdav-username" id="settings-webdav-user-label">Username / Email</label>
 <input id="webdav-username" placeholder="your@email.com" type="text"/>
 </div>
 <div class="form-group">
-<label for="webdav-password">App-Specific Password</label>
+<label for="webdav-password" id="settings-webdav-pass-label">App-Specific Password</label>
 <input id="webdav-password" placeholder="••••••••••••••••" type="password"/>
 </div>
 </div>
 <div class="settings-provider-footer">
 <span class="settings-provider-note" id="settings-credential-note">Credentials never enter exported or synchronized JSON.</span>
+<span class="settings-provider-note" id="webdav-status" role="status" aria-live="polite"></span>
 <button class="btn-secondary" id="btn-test-webdav">
 <svg aria-hidden="true" class="svg-icon" viewbox="0 0 24 24">
 <path d="M20 6 9 17l-5-5"></path>
@@ -413,26 +414,27 @@
 </div>
 <div>
 
-<h3>GitHub Private Repository Sync</h3>
+<h3 id="settings-github-title">GitHub Private Repository Sync</h3>
 <p class="text-muted" id="settings-github-help">Store the database JSON in a private repository branch.</p>
 </div>
 </div>
 <div class="settings-credential-grid settings-credential-grid-github">
 <div class="form-group settings-field-wide">
-<label for="github-token">GitHub Personal Access Token (PAT)</label>
+<label for="github-token" id="settings-github-pat-label">GitHub Personal Access Token (PAT)</label>
 <input id="github-token" placeholder="ghp_••••••••••••••••" type="password"/>
 </div>
 <div class="form-group">
-<label for="github-repo">Repository Name (owner/repo)</label>
+<label for="github-repo" id="settings-github-repo-label">Repository Name (owner/repo)</label>
 <input id="github-repo" placeholder="username/my-research-flow" type="text"/>
 </div>
 <div class="form-group">
-<label for="github-branch">Branch Name</label>
+<label for="github-branch" id="settings-github-branch-label">Branch Name</label>
 <input id="github-branch" type="text" value="main"/>
 </div>
 </div>
 <div class="settings-provider-footer">
 <span class="settings-provider-note" id="settings-github-credential-note">Use a repository-scoped token with Contents access.</span>
+<span class="settings-provider-note" id="github-status" role="status" aria-live="polite"></span>
 <button class="btn-secondary" id="btn-test-github">
 <svg aria-hidden="true" class="svg-icon" viewbox="0 0 24 24">
 <path d="M20 6 9 17l-5-5"></path>
@@ -473,20 +475,20 @@
 </div>
 <div>
 
-<h3>Language &amp; Interface</h3>
+<h3 id="settings-language-title">Language &amp; Interface</h3>
 <p class="text-muted" id="language-help">Switch the dashboard interface between English and Chinese.</p>
 </div>
 </div>
 <div class="settings-preference-grid">
 <div class="form-group settings-language-field">
-<label for="ui-language">Display Language</label>
+<label for="ui-language" id="settings-language-label">Display Language</label>
 <select id="ui-language">
 <option value="en">English</option>
 <option value="zh">中文</option>
 </select>
 </div>
 <div class="form-group settings-language-field">
-<label for="ui-theme">Appearance</label>
+<label for="ui-theme" id="settings-theme-label">Appearance</label>
 <select id="ui-theme">
 <option value="system">Follow system</option>
 <option value="light">Light</option>
@@ -506,12 +508,12 @@
 <svg class="svg-icon" viewBox="0 0 24 24"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/><path d="M6 6h10"/><path d="M6 10h10"/></svg>
 </div>
 <div>
-<h3>Zotero 10 原生深度协同</h3>
-<p class="text-muted">管理 Zotero 原生数据库存储与全平台云端笔记双向同步</p>
+<h3 id="settings-native-title">Zotero 10 原生深度协同</h3>
+<p class="text-muted" id="settings-native-help">管理 Zotero 原生数据库存储与全平台云端笔记双向同步</p>
 </div>
 </div>
 <div style="display:flex; flex-direction:column; gap:10px; margin-top:12px;">
-<div style="font-size:12px; color:var(--text-secondary); line-height:1.6;">
+<div id="settings-native-desc" style="font-size:12px; color:var(--text-secondary); line-height:1.6;">
 当前工作台直接运行于 Zotero 10 核心进程，数据直接持久化至 Zotero 数据目录中的 <code>researchflow-data.json</code>。
 </div>
 <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -536,10 +538,10 @@
 </div>
 <div>
 
-<h3>Database Backup &amp; Import</h3>
+<h3 id="settings-backup-title">Database Backup &amp; Import</h3>
 </div>
 </div>
-<p class="text-muted">Export your research database to JSON, or import/migrate existing Zotero PaperFlow JSON backups.</p>
+<p class="text-muted" id="settings-backup-help">Export your research database to JSON, or import/migrate existing Zotero PaperFlow JSON backups.</p>
 <div class="settings-backup-actions">
 <button class="btn-secondary" id="btn-export-db"><svg aria-hidden="true" class="svg-icon" viewbox="0 0 24 24"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg><span>Export Database</span></button>
 <button class="btn-primary" id="btn-trigger-import"><svg aria-hidden="true" class="svg-icon" viewbox="0 0 24 24"><path d="M12 21V9"></path><path d="m7 14 5-5 5 5"></path><path d="M5 3h14"></path></svg><span>Import JSON</span></button>
@@ -553,6 +555,8 @@
 
     </main>
   </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Dynamic Form Dialog Modals -->
   <div class="modal-backdrop" id="modal-overlay" aria-hidden="true" inert>

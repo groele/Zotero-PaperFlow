@@ -54,6 +54,15 @@ export function setupSettingsListeners(): void {
   settingsListenersScope.abort();
   settingsListenersScope = settingsViewScope.child();
 
+  const isZoteroEnv = Boolean(
+    (typeof ZoteroBridge !== 'undefined' && ZoteroBridge.isZotero) ||
+    (typeof window !== 'undefined' && ((window as any).Zotero || (window as any).parent?.Zotero))
+  );
+  const nativeCard = document.getElementById('zotero-native-settings-card');
+  if (nativeCard && isZoteroEnv) {
+    nativeCard.style.display = '';
+  }
+
   const languageSelect = document.getElementById('ui-language') as HTMLSelectElement | null;
   if (languageSelect) {
     settingsListenersScope.on(languageSelect, 'change', async () => {
@@ -64,6 +73,9 @@ export function setupSettingsListeners(): void {
       db.settings.profile.language = currentLanguage;
       if (typeof applyLanguage === 'function') applyLanguage();
       if (typeof refreshActiveViewForLanguage === 'function') refreshActiveViewForLanguage();
+      if (isZoteroEnv && typeof ZoteroBridge?.sendToHost === 'function') {
+        ZoteroBridge.sendToHost({ type: 'RESEARCHFLOW_SET_PREF', key: 'language', value: currentLanguage });
+      }
       languageSelect.disabled = true;
       try {
         if (window.storage?.saveAll) await window.storage.saveAll(db);
@@ -82,6 +94,9 @@ export function setupSettingsListeners(): void {
       db.settings = db.settings || {};
       db.settings.profile = db.settings.profile || {};
       db.settings.profile.theme = nextTheme;
+      if (isZoteroEnv && typeof ZoteroBridge?.sendToHost === 'function') {
+        ZoteroBridge.sendToHost({ type: 'RESEARCHFLOW_SET_PREF', key: 'theme', value: nextTheme });
+      }
       themeSelect.disabled = true;
       try {
         if (window.storage?.saveAll) await window.storage.saveAll(db);
@@ -93,11 +108,55 @@ export function setupSettingsListeners(): void {
       }
     });
   }
+
+  settingsListenersScope.on(document.getElementById('btn-zotero-open-prefs'), 'click', () => {
+    const zotero = typeof window !== 'undefined' ? ((window as any).Zotero || (window as any).parent?.Zotero) : null;
+    if (zotero?.ResearchFlow?.openPreferencesPane) {
+      zotero.ResearchFlow.openPreferencesPane();
+    } else if (typeof ZoteroBridge?.sendToHost === 'function') {
+      ZoteroBridge.sendToHost({ type: 'RESEARCHFLOW_OPEN_PREFS' });
+    }
+  });
+
+  settingsListenersScope.on(document.getElementById('btn-zotero-sync-all-notes'), 'click', async () => {
+    const btn = document.getElementById('btn-zotero-sync-all-notes') as HTMLButtonElement | null;
+    const linked = (db?.manuscripts || []).filter((m: any) => m?.zoteroItemKey);
+    if (!linked.length) {
+      showGlobalToast(currentLanguage === 'zh' ? '暂无关联 Zotero 文献的稿件。' : 'No manuscripts linked to Zotero items.', 'info');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    let okCount = 0;
+    try {
+      for (const m of linked) {
+        const ok = await ZoteroBridge?.syncNote?.(m.zoteroItemKey, m.zoteroLibraryID);
+        if (ok) okCount += 1;
+      }
+      showGlobalToast(
+        currentLanguage === 'zh'
+          ? `已同步 ${okCount}/${linked.length} 篇稿件至 Zotero 云端笔记`
+          : `Synced ${okCount}/${linked.length} manuscript notes to Zotero`,
+        okCount > 0 ? 'success' : 'warning'
+      );
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 }
 
 setupSettingsListeners();
 
-settingsViewScope.on(document.getElementById('btn-export-db'), 'click', () => {
+settingsViewScope.on(document.getElementById('btn-export-db'), 'click', async () => {
+  const isZoteroEnv = Boolean(
+    (typeof ZoteroBridge !== 'undefined' && ZoteroBridge.isZotero) ||
+    (typeof window !== 'undefined' && ((window as any).Zotero || (window as any).parent?.Zotero))
+  );
+  if (isZoteroEnv && typeof ZoteroBridge?.exportDatabase === 'function') {
+    const res = await ZoteroBridge.exportDatabase();
+    if (res?.success) showGlobalToast(t('databaseExported'), 'success');
+    else if (res?.error) showGlobalToast(res.error, 'error');
+    return;
+  }
   const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(stripCredentialsForExport(db), null, 2));
   const dlAnchorElem = document.createElement('a');
   dlAnchorElem.setAttribute('href', dataStr);
@@ -106,8 +165,18 @@ settingsViewScope.on(document.getElementById('btn-export-db'), 'click', () => {
   showGlobalToast(t('databaseExported'), 'success');
 });
 
-settingsViewScope.on(document.getElementById('btn-export-diagnostics'), 'click', () => {
+settingsViewScope.on(document.getElementById('btn-export-diagnostics'), 'click', async () => {
   const report = buildPrivacySafeDiagnostics(db);
+  const isZoteroEnv = Boolean(
+    (typeof ZoteroBridge !== 'undefined' && ZoteroBridge.isZotero) ||
+    (typeof window !== 'undefined' && ((window as any).Zotero || (window as any).parent?.Zotero))
+  );
+  if (isZoteroEnv && typeof ZoteroBridge?.exportDiagnostics === 'function') {
+    const res = await ZoteroBridge.exportDiagnostics(report);
+    if (res?.success) showGlobalToast(t('diagnosticsExported'), 'success');
+    else if (res?.error) showGlobalToast(res.error, 'error');
+    return;
+  }
   const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(report, null, 2));
   const dlAnchorElem = document.createElement('a');
   dlAnchorElem.setAttribute('href', dataStr);
@@ -121,9 +190,12 @@ document.getElementById('btn-trigger-import')?.addEventListener('click', async (
     (typeof ZoteroBridge !== 'undefined' && ZoteroBridge.isZotero) ||
     (typeof window !== 'undefined' && ((window as any).Zotero || (window as any).parent?.Zotero))
   );
+  const importMode = (typeof ZoteroBridge?.getPref === 'function' ? ZoteroBridge.getPref('importMode', 'merge') : 'merge') === 'overwrite'
+    ? 'overwrite'
+    : 'merge';
   if (isZoteroEnv && typeof ZoteroBridge !== 'undefined' && ZoteroBridge.importDatabase) {
     try {
-      const res = await ZoteroBridge.importDatabase('merge');
+      const res = await ZoteroBridge.importDatabase(importMode);
       if (res?.success && res.data) {
         db = res.data;
         if (typeof renderAllViews === 'function') await renderAllViews();
@@ -141,7 +213,11 @@ document.getElementById('btn-trigger-import')?.addEventListener('click', async (
     }
     return;
   }
-  document.getElementById('import-db-file')?.click();
+  const fileInput = document.getElementById('import-db-file') as HTMLInputElement | null;
+  if (fileInput) {
+    fileInput.dataset.importMode = importMode;
+    fileInput.click();
+  }
 });
 
 document.getElementById('btn-restore-import-backup')?.addEventListener('click', async () => {

@@ -184,7 +184,15 @@ test('§3 Fluent catalogues are symmetric and free of duplicate keys', (t) => {
   assert.equal(new Set(en).size, en.length, 'duplicate keys found in en-US catalogue');
   assert.equal(new Set(zh).size, zh.length, 'duplicate keys found in zh-CN catalogue');
   assert.deepEqual([...new Set(en)].sort(), [...new Set(zh)].sort(), 'en-US / zh-CN key sets differ');
-  t.diagnostic(`${en.length} symmetric Fluent keys in both catalogues`);
+
+  const schemaText = read('src/modules/preferences/schema.ts');
+  const schemaL10nIds = [
+    ...[...schemaText.matchAll(/l10n(?:Label|Desc):\s*['"]([^'"]+)['"]/g)].map((m) => m[1]),
+    ...[...schemaText.matchAll(/,\s*['"](researchflow-pref-opt-[^'"]+)['"]\s*\]/g)].map((m) => m[1]),
+  ];
+  const missingInFtl = schemaL10nIds.filter((id) => !en.includes(id) || !zh.includes(id));
+  assert.deepEqual(missingInFtl, [], `schema.ts Fluent keys missing in .ftl: ${missingInFtl.join(', ')}`);
+  t.diagnostic(`${en.length} symmetric Fluent keys + ${schemaL10nIds.length} schema keys verified`);
 });
 
 test('§3 preferences.xhtml has zero hardcoded UI text (100% Fluent data-l10n-id driven)', (t) => {
@@ -263,6 +271,8 @@ test('§5.3 runtime scripts contain no deprecated Gecko/Zotero APIs', (t) => {
   ];
   const banned = [
     { re: /\bCu\.import\s*\(/, label: 'legacy Cu.import' },
+    { re: /\bComponents\.(?:classes|interfaces|utils)\b/, label: 'legacy Components.*' },
+    { re: /\bownerGlobal\b/, label: 'legacy ownerGlobal' },
     { re: /setAttribute\(\s*['"](?:disabled|hidden|checked|readonly|selected|open)['"]/, label: 'boolean state via setAttribute' },
     { re: /\bCheckboxStateChange\b/, label: 'legacy CheckboxStateChange event' },
   ];
@@ -300,6 +310,9 @@ test('§6 version fields are aligned across manifest, package, brand, UI and upd
   const unique = [...new Set(Object.values(versions))];
   assert.equal(unique.length, 1, `version mismatch across metadata files: ${JSON.stringify(versions, null, 2)}`);
   assert.equal(unique[0], baseline.lastReleasedVersion, `version does not match baseline lastReleasedVersion`);
+  const indexHtml = read('chrome/content/index.html').replace(/\r\n/g, '\n');
+  const optionsHtml = read('chrome/content/pages/options.html').replace(/\r\n/g, '\n').replace(/(href|src)="\.\.\//g, '$1="');
+  assert.equal(optionsHtml, indexHtml, 'chrome/content/pages/options.html drifted from chrome/content/index.html');
   t.diagnostic(`all version declarations aligned at v${unique[0]}`);
 });
 

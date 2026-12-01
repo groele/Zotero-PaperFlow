@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.1";
+  var DEFAULT_VERSION = "17.0.2";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -412,6 +412,748 @@
     window.RFAcademicCitation = RFAcademicCitation;
   }
 
+  // src/modules/architecture-guard.ts
+  var escapeHtml = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  function isHostDisposed() {
+    return typeof Zotero !== "undefined" && Boolean(Zotero.ResearchFlow?._disposed);
+  }
+  function isItemEditableAndActive(item) {
+    if (!item) return false;
+    if (item.deleted) return false;
+    if (typeof item.isEditable === "function" && !item.isEditable()) return false;
+    return true;
+  }
+  async function syncStatusTagToItem(host, item, status) {
+    if (host?._disposed || isHostDisposed()) return false;
+    if (!host?.getPref?.("syncStatusTags", false)) {
+      return true;
+    }
+    const target = host?.getLiteratureItem ? host.getLiteratureItem(item) : item?.topLevelItem || item;
+    if (!target) return false;
+    if (!isItemEditableAndActive(target)) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] syncStatusTagToItem blocked: Item is read-only or in trash");
+      }
+      return false;
+    }
+    try {
+      const tagMap = typeof RFAcademicCitation !== "undefined" && RFAcademicCitation.STATUS_TAG_MAP ? RFAcademicCitation.STATUS_TAG_MAP : {
+        idea: "PaperFlow/01-选题大纲",
+        outline: "PaperFlow/01-选题大纲",
+        data_collection: "PaperFlow/01-选题大纲",
+        figure_preparation: "PaperFlow/02-图表初稿",
+        drafting: "PaperFlow/02-图表初稿",
+        internal_review: "PaperFlow/02-组内评审",
+        submitted: "PaperFlow/03-已正式投稿",
+        under_review: "PaperFlow/04-同行审稿中",
+        revision: "PaperFlow/05-修回修订中",
+        accepted: "PaperFlow/06-已录用Accepted",
+        published: "PaperFlow/07-已正式发表"
+      };
+      const existingTags = typeof target.getTags === "function" ? target.getTags() : [];
+      for (const t of existingTags) {
+        const tagName = t.tag || String(t);
+        if (tagName.startsWith("PaperFlow/") || tagName.startsWith("ResearchFlow/") || tagName.startsWith("RF/")) {
+          target.removeTag(tagName);
+        }
+      }
+      const newTag = tagMap[status];
+      if (newTag) {
+        target.addTag(newTag, 0);
+      }
+      if (host?._disposed || isHostDisposed()) return false;
+      await target.saveTx();
+      return true;
+    } catch (e) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] syncStatusTagToItem error: " + e);
+      }
+      return false;
+    }
+  }
+  async function addItemToPipelineCollection(host, item) {
+    if (!host?.getPref?.("autoAddToPipelineCollection", true)) {
+      return null;
+    }
+    const target = host?.getLiteratureItem ? host.getLiteratureItem(item) : item?.topLevelItem || item;
+    if (!target) return null;
+    if (!isItemEditableAndActive(target)) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] addItemToPipelineCollection blocked: Item is read-only or in trash");
+      }
+      return null;
+    }
+    const libraryID = target.libraryID || (typeof Zotero !== "undefined" ? Zotero.Libraries?.userLibraryID : 1) || 1;
+    const collectionName = "🚀 Zotero PaperFlow 论文管线";
+    try {
+      const collections = typeof Zotero !== "undefined" && Zotero.getCollections ? Zotero.getCollections(libraryID) : [];
+      let targetCol = (collections || []).find((c) => c.name === collectionName);
+      if (!targetCol && typeof Zotero !== "undefined" && Zotero.Collection) {
+        targetCol = new Zotero.Collection();
+        targetCol.name = collectionName;
+        targetCol.libraryID = libraryID;
+        await targetCol.saveTx();
+      }
+      if (targetCol && typeof target.getCollections === "function") {
+        const itemCols = target.getCollections();
+        if (!itemCols.includes(targetCol.id)) {
+          target.setCollections([...itemCols, targetCol.id]);
+          await target.saveTx();
+        }
+      }
+      return targetCol;
+    } catch (e) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] addItemToPipelineCollection error: " + e);
+      }
+      return null;
+    }
+  }
+  async function syncManuscriptToChildNote(host, item, manuscript = null) {
+    if (host?._disposed || isHostDisposed()) return null;
+    const target = host?.getLiteratureItem ? host.getLiteratureItem(item) : item?.topLevelItem || item;
+    if (!target) return null;
+    if (!isItemEditableAndActive(target)) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] syncManuscriptToChildNote blocked: Item is read-only or in trash");
+      }
+      return null;
+    }
+    try {
+      const db = await host.loadDatabase();
+      if (host?._disposed || isHostDisposed()) return null;
+      let targetMan = manuscript;
+      if (!targetMan) {
+        const manuscripts = db.manuscripts || [];
+        targetMan = manuscripts.find((m) => m.zoteroItemKey && m.zoteroItemKey === target.key);
+        if (!targetMan) {
+          const targetDoi = (target.getField?.("DOI") || "").trim().toLowerCase();
+          if (targetDoi) {
+            targetMan = manuscripts.find(
+              (m) => m.zoteroItemKey === void 0 && !m.zoteroUnbound && m.doi && String(m.doi).trim().toLowerCase() === targetDoi
+            );
+          }
+        }
+      }
+      if (!targetMan) return null;
+      const meta = (host?.serializeLiteratureItem ? host.serializeLiteratureItem(target) : null) || (typeof RFAcademicCitation !== "undefined" && RFAcademicCitation.serializeLiteratureItem ? RFAcademicCitation.serializeLiteratureItem(target) : null) || {};
+      const statusMap = {
+        idea: "选题萌芽",
+        outline: "大纲规划",
+        data_collection: "数据整理",
+        figure_preparation: "图表绘制",
+        drafting: "初稿撰写中",
+        internal_review: "组内评审",
+        submitted: "已正式投稿",
+        under_review: "期刊同行审稿中",
+        revision: "审稿意见修回修订中",
+        accepted: "🎉 已正式录用 (Accepted)",
+        published: "🚀 正式发表 (Published)"
+      };
+      const statusText = statusMap[targetMan.status] || targetMan.status || "撰写中";
+      const linkedSubmissions = (db.submissions || []).filter((s) => s.manuscriptId === targetMan.id);
+      const predecessorIds = new Set(linkedSubmissions.map((s) => s.previousSubmissionId || s.transferredFromId).filter(Boolean));
+      const activeCandidates = linkedSubmissions.filter((s) => !predecessorIds.has(s.id));
+      const parseSubTime = (v) => Date.parse(v || "") || 0;
+      const roundOf = (s) => Number(s?.round ?? s?.roundIndex) || 1;
+      const sub = [...activeCandidates.length ? activeCandidates : linkedSubmissions].sort(
+        (a, b) => roundOf(b) - roundOf(a) || parseSubTime(b.submissionDate || b.submittedAt || b.createdAt) - parseSubTime(a.submissionDate || a.submittedAt || a.createdAt) || parseSubTime(b.createdAt) - parseSubTime(a.createdAt) || String(a.id || "").localeCompare(String(b.id || ""))
+      )[0] || null;
+      const targetJournalName = sub?.targetJournal || sub?.journalName || targetMan.targetJournal || targetMan.targetJournals?.[0] || "待定";
+      let noteHtml = `<h1>🚀 [Zotero PaperFlow] 论文稿件与审稿跟踪快报</h1>`;
+      noteHtml += `<p><strong>稿件标题：</strong>${escapeHtml(targetMan.title)}</p>`;
+      noteHtml += `<p><strong>目标期刊：</strong>${escapeHtml(targetJournalName)} | <strong>当前状态：</strong><span style="color:#e11d48; font-weight:700;">${escapeHtml(statusText)}</span></p>`;
+      if (sub?.externalManuscriptId) {
+        noteHtml += `<p><strong>期刊稿号 (Manuscript ID)：</strong><code>${escapeHtml(sub.externalManuscriptId)}</code></p>`;
+      }
+      if (targetMan.citekey || meta.citekey) {
+        noteHtml += `<p><strong>Citation Key:</strong> <code>[@${escapeHtml(targetMan.citekey || meta.citekey)}]</code></p>`;
+      }
+      if (targetMan.doi) {
+        noteHtml += `<p><strong>DOI:</strong> <a href="https://doi.org/${encodeURIComponent(targetMan.doi)}">${escapeHtml(targetMan.doi)}</a></p>`;
+      }
+      noteHtml += `<p><strong>关联文献：</strong>${escapeHtml(meta.title || targetMan.title)} (${escapeHtml(meta.authors || "")} ${escapeHtml(meta.year || "")})</p>`;
+      if (meta.citationApa) {
+        noteHtml += `<p><strong>标准引用 (APA):</strong> ${escapeHtml(meta.citationApa)}</p>`;
+      }
+      if (targetMan.abstract) {
+        noteHtml += `<h3>📄 稿件摘要 / 研读笔记草稿</h3><blockquote>${escapeHtml(targetMan.abstract).replace(/\n/g, "<br/>")}</blockquote>`;
+      }
+      if (sub && Array.isArray(sub.timelineNodes) && sub.timelineNodes.length > 0) {
+        noteHtml += `<h3>📅 稿件管线里程碑时间轴</h3><ul>`;
+        for (const node of sub.timelineNodes) {
+          const isCompleted = Boolean(node.completed || node.completeDate || node.status === "completed" || node.status === "done");
+          const completedMark = isCompleted ? "✅" : "⏳";
+          const rawDate = node.completeDate || node.date || node.planDate || node.dueDate || "";
+          const dateStr = rawDate ? ` (${escapeHtml(String(rawDate).slice(0, 10))})` : "";
+          noteHtml += `<li>${completedMark} <strong>${escapeHtml(node.name)}</strong>${dateStr}</li>`;
+        }
+        noteHtml += `</ul>`;
+      }
+      if (sub?.refereeFeedback) {
+        noteHtml += `<h3>📝 审稿人总体意见与修回要点</h3>`;
+        noteHtml += `<blockquote>${escapeHtml(sub.refereeFeedback).replace(/\n/g, "<br/>")}</blockquote>`;
+      }
+      const reviewRows = Array.isArray(sub?.reviewMatrix) && sub.reviewMatrix.length > 0 ? sub.reviewMatrix : Array.isArray(sub?.rebuttalMatrix) ? sub.rebuttalMatrix : [];
+      if (reviewRows.length > 0) {
+        noteHtml += `<h3>📋 审稿人逐条意见与修回回复矩阵 (Response Matrix)</h3>`;
+        noteHtml += `<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse; width:100%; font-size:12px; border-color:#cbd5e1;">`;
+        noteHtml += `<tr style="background:#f1f5f9; font-weight:600;"><th style="width:45%; text-align:left;">审稿人意见 (Reviewer Comment)</th><th style="width:55%; text-align:left;">作者修回回复 (Author Response)</th></tr>`;
+        const statusBadgeMap = {
+          addressed: { text: "✔ 已答复", bg: "#dcfce7", color: "#166534" },
+          clarified: { text: "💬 已辩明", bg: "#ccfbf1", color: "#115e59" },
+          in_progress: { text: "⏳ 处理中", bg: "#fef3c7", color: "#92400e" },
+          pending: { text: "⭕ 待处理", bg: "#f1f5f9", color: "#475569" }
+        };
+        for (let i = 0; i < reviewRows.length; i++) {
+          const r = reviewRows[i];
+          const cmt = escapeHtml(r.comment || "").replace(/\n/g, "<br/>");
+          const resp = escapeHtml(r.response || "").replace(/\n/g, "<br/>");
+          const reviewerBadge = r.reviewer ? ` <span style="background:#e0e7ff; color:#3730a3; padding:1px 5px; border-radius:3px; font-size:10px;">${escapeHtml(r.reviewer)}</span>` : "";
+          const resolvedStatusKey = r.status || (r.response && String(r.response).trim() ? "addressed" : "pending");
+          const statusMeta = statusBadgeMap[resolvedStatusKey] || statusBadgeMap.pending;
+          const statusBadge = ` <span style="background:${statusMeta.bg}; color:${statusMeta.color}; padding:1px 5px; border-radius:3px; font-size:10px;">${statusMeta.text}</span>`;
+          const changesRow = r.changes ? `<div style="margin-top:4px; font-size:11px; color:#0369a1;"><strong>📝 修改说明:</strong> ${escapeHtml(r.changes)}</div>` : "";
+          noteHtml += `<tr><td style="vertical-align:top; background:#f8fafc;"><strong>#${i + 1}</strong>${reviewerBadge}${statusBadge}<br/>${cmt || '<em style="color:#94a3b8;">暂无内容</em>'}</td><td style="vertical-align:top;">${resp || '<em style="color:#94a3b8;">待撰写回复</em>'}${changesRow}</td></tr>`;
+        }
+        noteHtml += `</table>`;
+      }
+      noteHtml += `<hr/><p style="font-size:11px;color:#94a3b8;">由 Zotero PaperFlow 自动生成并同步至 Zotero 云端笔记 | 更新时间：${(/* @__PURE__ */ new Date()).toLocaleString()}</p>`;
+      let targetNote = null;
+      if (typeof target.getNotes === "function") {
+        const noteIDs = target.getNotes();
+        for (const nid of noteIDs) {
+          const noteItem = typeof Zotero !== "undefined" && Zotero.Items ? Zotero.Items.get(nid) : null;
+          if (noteItem && !noteItem.deleted && isItemEditableAndActive(noteItem) && typeof noteItem.isNote === "function" && noteItem.isNote()) {
+            const content = noteItem.getNote();
+            if (content && (content.includes("[ResearchFlow]") || content.includes("ResearchFlow for Zotero") || content.includes("Zotero PaperFlow") || content.includes("[Zotero PaperFlow]"))) {
+              targetNote = noteItem;
+              break;
+            }
+          }
+        }
+      }
+      if (host?._disposed || isHostDisposed()) return null;
+      if (targetNote) {
+        targetNote.setNote(noteHtml);
+        await targetNote.saveTx();
+      } else if (typeof Zotero !== "undefined" && Zotero.Item) {
+        const newNote = new Zotero.Item("note");
+        newNote.libraryID = target.libraryID;
+        newNote.parentID = target.id;
+        newNote.setNote(noteHtml);
+        try {
+          newNote.addTag("ResearchFlow");
+        } catch (_) {
+        }
+        await newNote.saveTx();
+        targetNote = newNote;
+      }
+      return targetNote;
+    } catch (e) {
+      if (typeof Zotero !== "undefined") {
+        Zotero.logError?.("[PaperFlow] syncManuscriptToChildNote error: " + e);
+      }
+      return null;
+    }
+  }
+  var RFArchitectureGuard2 = {
+    isItemEditableAndActive,
+    syncStatusTagToItem,
+    syncManuscriptToChildNote,
+    addItemToPipelineCollection
+  };
+  if (typeof globalThis !== "undefined") {
+    globalThis.RFArchitectureGuard = RFArchitectureGuard2;
+  }
+  if (typeof window !== "undefined") {
+    window.RFArchitectureGuard = RFArchitectureGuard2;
+  }
+
+  // src/modules/ui-utils/lifecycle.ts
+  function createFallbackController() {
+    let aborted = false;
+    let reason;
+    const listeners = /* @__PURE__ */ new Set();
+    const signal = {
+      get aborted() {
+        return aborted;
+      },
+      get reason() {
+        return reason;
+      },
+      addEventListener(type, listener) {
+        if (type !== "abort" || typeof listener !== "function") return;
+        if (aborted) {
+          try {
+            listener({ type: "abort" });
+          } catch (_) {
+          }
+          return;
+        }
+        listeners.add(listener);
+      },
+      removeEventListener(type, listener) {
+        if (type !== "abort") return;
+        listeners.delete(listener);
+      }
+    };
+    return {
+      signal,
+      abort(nextReason) {
+        if (aborted) return;
+        aborted = true;
+        reason = nextReason;
+        const snapshot = Array.from(listeners);
+        listeners.clear();
+        for (const listener of snapshot) {
+          try {
+            listener({ type: "abort" });
+          } catch (_) {
+          }
+        }
+      }
+    };
+  }
+  function isNativeAbortSignal(signal) {
+    return typeof AbortSignal !== "undefined" && signal instanceof AbortSignal;
+  }
+  function createLifecycleScope(parentSignal) {
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : createFallbackController();
+    const cleanups = /* @__PURE__ */ new Set();
+    let localAborted = false;
+    const runCleanups = () => {
+      const snapshot = Array.from(cleanups);
+      cleanups.clear();
+      for (const cleanup of snapshot) {
+        try {
+          cleanup();
+        } catch (_) {
+        }
+      }
+    };
+    const abort = (reason) => {
+      if (localAborted) return;
+      localAborted = true;
+      try {
+        controller.abort(reason);
+      } catch (_) {
+      }
+      runCleanups();
+    };
+    if (parentSignal) {
+      if (parentSignal.aborted) {
+        abort(parentSignal.reason);
+      } else if (typeof parentSignal.addEventListener === "function") {
+        const onParentAbort = () => abort(parentSignal.reason);
+        parentSignal.addEventListener("abort", onParentAbort, { once: true });
+        cleanups.add(() => {
+          try {
+            parentSignal.removeEventListener?.("abort", onParentAbort);
+          } catch (_) {
+          }
+        });
+      }
+    }
+    const scope = {
+      signal: controller.signal,
+      get aborted() {
+        return localAborted || Boolean(controller.signal?.aborted);
+      },
+      abort,
+      onAbort(fn) {
+        if (typeof fn !== "function") return () => {
+        };
+        if (scope.aborted) {
+          try {
+            fn();
+          } catch (_) {
+          }
+          return () => {
+          };
+        }
+        cleanups.add(fn);
+        return () => {
+          cleanups.delete(fn);
+        };
+      },
+      on(target, type, listener, options) {
+        if (!target || typeof target.addEventListener !== "function" || typeof listener !== "function" || scope.aborted) {
+          return () => {
+          };
+        }
+        const capture = typeof options === "boolean" ? options : Boolean(options?.capture);
+        const baseOpts = typeof options === "boolean" ? { capture: options } : options ? { ...options } : {};
+        const listenerOptions = isNativeAbortSignal(controller.signal) ? { ...baseOpts, signal: controller.signal } : typeof options === "boolean" ? options : options || void 0;
+        target.addEventListener(type, listener, listenerOptions);
+        const detach = () => {
+          cleanups.delete(detach);
+          if (typeof target.removeEventListener === "function") {
+            try {
+              target.removeEventListener(type, listener, capture);
+            } catch (_) {
+            }
+          }
+        };
+        cleanups.add(detach);
+        return detach;
+      },
+      setTimeout(fn, delay = 0) {
+        const st = globalThis.setTimeout;
+        const ct = globalThis.clearTimeout;
+        if (scope.aborted || typeof st !== "function") return 0;
+        let timerId = 0;
+        const cancel = () => {
+          cleanups.delete(cancel);
+          if (timerId && typeof ct === "function") {
+            ct(timerId);
+            timerId = 0;
+          }
+        };
+        cleanups.add(cancel);
+        timerId = st(() => {
+          cleanups.delete(cancel);
+          timerId = 0;
+          if (!scope.aborted) fn();
+        }, delay);
+        return timerId;
+      },
+      setInterval(fn, delay = 0) {
+        const si = globalThis.setInterval;
+        const ci = globalThis.clearInterval;
+        if (scope.aborted || typeof si !== "function") return 0;
+        let timerId = 0;
+        const cancel = () => {
+          cleanups.delete(cancel);
+          if (timerId && typeof ci === "function") {
+            ci(timerId);
+            timerId = 0;
+          }
+        };
+        cleanups.add(cancel);
+        timerId = si(() => {
+          if (!scope.aborted) fn();
+        }, delay);
+        return timerId;
+      },
+      raf(fn) {
+        const req = globalThis.requestAnimationFrame;
+        const can = globalThis.cancelAnimationFrame;
+        if (scope.aborted) return 0;
+        if (typeof req !== "function") {
+          return scope.setTimeout(() => fn(Date.now()), 0);
+        }
+        let rafId = 0;
+        const cancel = () => {
+          cleanups.delete(cancel);
+          if (rafId && typeof can === "function") {
+            can(rafId);
+            rafId = 0;
+          }
+        };
+        cleanups.add(cancel);
+        rafId = req((ts) => {
+          cleanups.delete(cancel);
+          rafId = 0;
+          if (!scope.aborted) fn(ts);
+        });
+        return rafId;
+      },
+      child() {
+        return createLifecycleScope(controller.signal);
+      }
+    };
+    return scope;
+  }
+
+  // src/modules/item-pane.ts
+  function isZhHostLocale(host) {
+    const prefLang = String(host?.getPref?.("language", "") || "").toLowerCase();
+    if (prefLang === "en") return false;
+    if (prefLang === "zh") return true;
+    const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
+    return !loc || loc.startsWith("zh");
+  }
+  function copyToClipboard(text) {
+    if (!text) return;
+    try {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).catch(() => {
+        });
+        return;
+      }
+    } catch (_) {
+    }
+    try {
+      const classes = typeof Cc !== "undefined" ? Cc : typeof Components !== "undefined" ? Components.classes : null;
+      const interfaces = typeof Ci !== "undefined" ? Ci : typeof Components !== "undefined" ? Components.interfaces : null;
+      const clipboard = classes?.["@mozilla.org/widget/clipboardhelper;1"]?.getService(interfaces?.nsIClipboardHelper);
+      if (clipboard) clipboard.copyString(text);
+    } catch (_) {
+    }
+  }
+  function registerItemPaneSection(host) {
+    if (typeof Zotero === "undefined" || typeof Zotero.ItemPaneManager?.registerSection !== "function") return null;
+    try {
+      const sectionStates = /* @__PURE__ */ new WeakMap();
+      const icon = `${host.CHROME_ROOT || "chrome://researchflow/content/"}icons/researchflow.svg`;
+      const ADDON_ID2 = host.addonId || "zotero-paperflow@groele.org";
+      const sectionID = Zotero.ItemPaneManager.registerSection({
+        paneID: "researchflow-item-pane",
+        pluginID: ADDON_ID2,
+        header: { l10nID: "researchflow-item-pane-header", icon },
+        sidenav: { l10nID: "researchflow-item-pane-sidenav", icon },
+        onInit: ({ doc, body, item, refresh }) => {
+          const document = doc || body?.ownerDocument;
+          if (document) {
+            host.ensureLocalization?.(document);
+          }
+          const target = host.getLiteratureItem?.(item) || item;
+          const paneScope = createLifecycleScope();
+          const state = {
+            itemKey: target?.key || null,
+            refresh,
+            paneScope,
+            renderScope: null,
+            onDataChanged: () => {
+              if (paneScope.aborted) return;
+              Promise.resolve(refresh?.()).catch((err) => {
+                if (typeof Zotero !== "undefined") Zotero.logError?.("[PaperFlow] ItemPane refresh failed: " + err);
+              });
+            }
+          };
+          host.registerDataListener?.(state.onDataChanged);
+          sectionStates.set(body, state);
+        },
+        onDestroy: ({ body }) => {
+          const state = sectionStates.get(body);
+          state?.renderScope?.abort("pane-destroy");
+          state?.paneScope?.abort("pane-destroy");
+          if (state?.onDataChanged) {
+            host.unregisterDataListener?.(state.onDataChanged);
+          }
+          sectionStates.delete(body);
+        },
+        onItemChange: ({ body, item, setEnabled }) => {
+          const target = host.getLiteratureItem?.(item) || item;
+          const state = sectionStates.get(body);
+          if (state) state.itemKey = target?.key || null;
+          setEnabled(Boolean(target));
+        },
+        onRender: async ({ doc, body, item, setSectionSummary }) => {
+          if (!body) return;
+          const state = sectionStates.get(body);
+          if (state?.paneScope?.aborted) return;
+          state?.renderScope?.abort("re-render");
+          const renderScope = createLifecycleScope(state?.paneScope?.signal);
+          if (state) state.renderScope = renderScope;
+          const document = doc || body.ownerDocument;
+          body.replaceChildren();
+          const target = host.getLiteratureItem?.(item) || item;
+          if (!target) return;
+          const isReadOnly = Boolean(target.deleted || typeof target.isEditable === "function" && !target.isEditable());
+          const db = host._cachedData || await host.loadDatabase();
+          if (renderScope.aborted) return;
+          const targetKey = target.key;
+          const targetDoi = (typeof target.getField === "function" ? target.getField("DOI") : "") || "";
+          const allManuscripts = db.manuscripts || [];
+          const keyMatched = allManuscripts.filter((m) => m.zoteroItemKey && m.zoteroItemKey === targetKey);
+          const doiMatched = !keyMatched.length && targetDoi ? allManuscripts.filter(
+            (m) => m.zoteroItemKey === void 0 && !m.zoteroUnbound && m.doi && m.doi.toLowerCase() === targetDoi.toLowerCase()
+          ) : [];
+          const manuscripts = keyMatched.length ? keyMatched : doiMatched;
+          const zh = isZhHostLocale(host);
+          const count = manuscripts.length;
+          setSectionSummary?.(count ? zh ? `${count} 个稿件管线` : `${count} pipeline(s)` : "");
+          const wrap = document.createElement("div");
+          wrap.style.cssText = 'display:flex; flex-direction:column; gap:8px; padding:6px 2px; font-size:12px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; width:100%; box-sizing:border-box;';
+          if (count > 0) {
+            manuscripts.forEach((m) => {
+              const card = document.createElement("div");
+              card.style.cssText = "background:var(--fill-secondary, var(--background-secondary, rgba(127,127,127,0.06))); border:1px solid var(--border-primary, var(--border-color, rgba(127,127,127,0.2))); border-radius:6px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; box-sizing:border-box; color:var(--text-primary, inherit);";
+              const header = document.createElement("div");
+              header.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:6px;";
+              const titleEl = document.createElement("div");
+              titleEl.style.cssText = "font-weight:600; font-size:12px; color:#e11d48; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1;";
+              titleEl.textContent = m.title || (zh ? "未命名稿件" : "Untitled Manuscript");
+              const statusStyles = {
+                planning: { bg: "rgba(6,182,212,0.12)", color: "#0891b2", label: zh ? "规划中" : "Planning", pct: 15 },
+                idea: { bg: "rgba(6,182,212,0.12)", color: "#0891b2", label: zh ? "选题中" : "Idea", pct: 15 },
+                in_progress: { bg: "rgba(99,102,241,0.12)", color: "#6366f1", label: zh ? "正在进行" : "In Progress", pct: 40 },
+                drafting: { bg: "rgba(99,102,241,0.12)", color: "#6366f1", label: zh ? "初稿撰写" : "Drafting", pct: 40 },
+                under_review: { bg: "rgba(99,102,241,0.18)", color: "#4f46e5", label: zh ? "同行审稿" : "Under Review", pct: 65 },
+                revision: { bg: "rgba(217,119,6,0.12)", color: "#d97706", label: zh ? "修回修订" : "Revision", pct: 80 },
+                accepted: { bg: "rgba(5,150,105,0.12)", color: "#059669", label: zh ? "已录用" : "Accepted", pct: 95 },
+                published: { bg: "rgba(225,29,72,0.12)", color: "#e11d48", label: zh ? "已发表" : "Published", pct: 100 }
+              };
+              const st = statusStyles[m.status] || { bg: "rgba(99,102,241,0.12)", color: "#6366f1", label: m.status || (zh ? "撰写中" : "Drafting"), pct: 50 };
+              const badge = document.createElement("span");
+              badge.style.cssText = `font-size:10px; padding:2px 7px; border-radius:4px; background:${st.bg}; color:${st.color}; font-weight:600; white-space:nowrap;`;
+              badge.textContent = st.label;
+              header.append(titleEl, badge);
+              const progTrack = document.createElement("div");
+              progTrack.style.cssText = "width:100%; height:3px; background:var(--fill-tertiary, rgba(127,127,127,0.15)); border-radius:2px; overflow:hidden;";
+              const progFill = document.createElement("div");
+              progFill.style.cssText = `width:${st.pct}%; height:100%; background:${st.color}; border-radius:2px; transition:width 0.3s ease;`;
+              progTrack.appendChild(progFill);
+              const meta = document.createElement("div");
+              meta.style.cssText = "font-size:11px; color:var(--text-secondary, #64748b); display:flex; justify-content:space-between;";
+              meta.textContent = m.targetJournal ? zh ? `目标期刊: ${m.targetJournal}` : `Target: ${m.targetJournal}` : zh ? "自拟稿件管线" : "Manuscript Pipeline";
+              const actionRow = document.createElement("div");
+              actionRow.style.cssText = "display:flex; gap:6px; justify-content:flex-end; margin-top:4px; flex-wrap:wrap;";
+              const btnView = document.createElement("button");
+              btnView.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid #e11d48; background:transparent; color:#e11d48; cursor:pointer; font-weight:500;";
+              btnView.textContent = zh ? "🔍 查看" : "🔍 Open";
+              btnView.title = zh ? "在 Zotero PaperFlow 工作台中打开该稿件" : "Open manuscript in Zotero PaperFlow workspace";
+              renderScope.on(btnView, "click", () => {
+                host.triggerResearchFlowOpen?.(document.defaultView, { view: "view-manuscripts", manuscriptId: m.id });
+              });
+              actionRow.appendChild(btnView);
+              const btnSyncNote = document.createElement("button");
+              btnSyncNote.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid var(--border-primary, #cbd5e1); background:var(--fill-secondary, rgba(127,127,127,0.08)); color:var(--text-primary, #334155); font-weight:500;";
+              const syncLabel = zh ? "📝 同步笔记" : "📝 Sync Note";
+              btnSyncNote.textContent = syncLabel;
+              if (isReadOnly) {
+                btnSyncNote.disabled = true;
+                btnSyncNote.style.opacity = "0.5";
+                btnSyncNote.style.cursor = "not-allowed";
+                btnSyncNote.title = zh ? "条目处于只读库或回收站，不可同步笔记" : "Item is read-only or in trash";
+              } else {
+                btnSyncNote.style.cursor = "pointer";
+                btnSyncNote.title = zh ? "将稿件进展与审稿矩阵同步为文献子笔记" : "Sync manuscript progress & review matrix to child note";
+                renderScope.on(btnSyncNote, "click", async () => {
+                  btnSyncNote.textContent = zh ? "⏳ 同步中..." : "⏳ Syncing...";
+                  const note = await host.syncManuscriptToChildNote?.(target, m);
+                  if (renderScope.aborted) return;
+                  if (note) {
+                    btnSyncNote.textContent = zh ? "✅ 已同步" : "✅ Synced";
+                    renderScope.setTimeout(() => {
+                      btnSyncNote.textContent = syncLabel;
+                    }, 2e3);
+                  } else {
+                    btnSyncNote.textContent = zh ? "❌ 失败" : "❌ Failed";
+                  }
+                });
+              }
+              actionRow.appendChild(btnSyncNote);
+              const metaData = host.serializeLiteratureItem?.(target);
+              if (metaData?.pdfUri) {
+                const btnPdf = document.createElement("button");
+                btnPdf.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid #059669; background:transparent; color:#059669; cursor:pointer; font-weight:500;";
+                btnPdf.textContent = "📖 PDF";
+                btnPdf.title = zh ? "在 Zotero PDF 阅读器中打开" : "Open in Zotero PDF reader";
+                renderScope.on(btnPdf, "click", () => {
+                  host.openPdfAttachment?.(target);
+                });
+                actionRow.appendChild(btnPdf);
+              }
+              const synergyBar = document.createElement("div");
+              synergyBar.style.cssText = "display:flex; align-items:center; justify-content:space-between; font-size:11px; color:var(--text-secondary, #475569); background:var(--fill-tertiary, rgba(127,127,127,0.08)); padding:4px 6px; border-radius:4px; margin-top:2px;";
+              const citeChip = document.createElement("span");
+              citeChip.style.cssText = "cursor:pointer; font-family:monospace; background:rgba(37,99,235,0.08); color:#2563eb; padding:1px 5px; border-radius:3px; font-weight:600;";
+              citeChip.textContent = `[@${metaData?.citekey || ""}]`;
+              citeChip.title = zh ? "点击复制 Citation Key" : "Copy Citation Key";
+              renderScope.on(citeChip, "click", () => {
+                copyToClipboard(`[@${metaData?.citekey || ""}]`);
+                citeChip.textContent = zh ? "✅ 已复制" : "✅ Copied";
+                renderScope.setTimeout(() => {
+                  citeChip.textContent = `[@${metaData?.citekey || ""}]`;
+                }, 1800);
+              });
+              const annoInfo = document.createElement("span");
+              annoInfo.style.cssText = "font-size:10px; color:var(--text-secondary, #64748b);";
+              annoInfo.textContent = metaData?.annotationCount > 0 ? zh ? `📑 ${metaData.annotationCount} 条批注` : `📑 ${metaData.annotationCount} annotation(s)` : zh ? "暂无批注" : "No annotations";
+              const notesInfo = document.createElement("span");
+              notesInfo.style.cssText = "font-size:10px; color:#2563eb;";
+              notesInfo.textContent = metaData?.notesCount > 0 ? zh ? `📝 ${metaData.notesCount} 篇笔记` : `📝 ${metaData.notesCount} note(s)` : "";
+              synergyBar.append(citeChip, annoInfo);
+              if (metaData?.notesCount > 0) synergyBar.appendChild(notesInfo);
+              const btnApa = document.createElement("button");
+              btnApa.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid var(--border-primary, #cbd5e1); background:var(--fill-secondary, rgba(127,127,127,0.08)); color:var(--text-secondary, #475569); cursor:pointer; font-weight:500;";
+              const apaLabel = zh ? "📋 引用" : "📋 Cite";
+              btnApa.textContent = apaLabel;
+              btnApa.title = zh ? "复制标准引用 (APA)" : "Copy APA Citation";
+              renderScope.on(btnApa, "click", () => {
+                copyToClipboard(metaData?.citationApa || "");
+                btnApa.textContent = zh ? "✅ 已复制" : "✅ Copied";
+                renderScope.setTimeout(() => {
+                  btnApa.textContent = apaLabel;
+                }, 1800);
+              });
+              const btnBib = document.createElement("button");
+              btnBib.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid var(--border-primary, #cbd5e1); background:var(--fill-secondary, rgba(127,127,127,0.08)); color:var(--text-secondary, #475569); cursor:pointer; font-weight:500;";
+              btnBib.textContent = "📋 BibTeX";
+              btnBib.title = zh ? "复制 BibTeX 引用条目" : "Copy BibTeX Entry";
+              renderScope.on(btnBib, "click", () => {
+                copyToClipboard(metaData?.bibtex || "");
+                btnBib.textContent = zh ? "✅ 已复制" : "✅ Copied";
+                renderScope.setTimeout(() => {
+                  btnBib.textContent = "📋 BibTeX";
+                }, 1800);
+              });
+              actionRow.insertBefore(btnBib, actionRow.firstChild);
+              actionRow.insertBefore(btnApa, actionRow.firstChild);
+              card.append(header, progTrack, meta, synergyBar, actionRow);
+              wrap.appendChild(card);
+            });
+          } else {
+            const emptyCard = document.createElement("div");
+            emptyCard.style.cssText = "background:var(--fill-secondary, var(--background-secondary, rgba(127,127,127,0.04))); border:1px dashed var(--border-primary, var(--border-color, rgba(127,127,127,0.25))); border-radius:6px; padding:14px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;";
+            const emptyText = document.createElement("div");
+            emptyText.style.cssText = "font-size:11px; color:var(--text-secondary, #64748b);";
+            emptyText.textContent = zh ? "此文献尚未关联论文稿件管线" : "No manuscript pipelines linked to this item";
+            const btnRow = document.createElement("div");
+            btnRow.style.cssText = "display:flex; gap:8px;";
+            const createBtn = document.createElement("button");
+            createBtn.style.cssText = "font-size:11px; padding:5px 12px; border-radius:5px; background:linear-gradient(135deg, #e11d48, #be123c); color:#fff; border:1px solid #be123c; font-weight:500;";
+            createBtn.textContent = zh ? "➕ 新建稿件管线" : "➕ New Pipeline";
+            const linkBtn = document.createElement("button");
+            linkBtn.style.cssText = "font-size:11px; padding:5px 12px; border-radius:5px; background:var(--fill-secondary, rgba(127,127,127,0.1)); color:var(--text-primary, #334155); border:1px solid var(--border-primary, #cbd5e1); font-weight:500;";
+            linkBtn.textContent = zh ? "🔗 关联现有稿件" : "🔗 Link Existing";
+            if (isReadOnly) {
+              createBtn.disabled = true;
+              createBtn.style.opacity = "0.5";
+              createBtn.style.cursor = "not-allowed";
+              createBtn.title = zh ? "条目处于只读库或回收站，不可创建稿件管线" : "Item is read-only or in trash";
+              linkBtn.disabled = true;
+              linkBtn.style.opacity = "0.5";
+              linkBtn.style.cursor = "not-allowed";
+              linkBtn.title = zh ? "条目处于只读库或回收站，不可关联稿件" : "Item is read-only or in trash";
+            } else {
+              createBtn.style.cursor = "pointer";
+              renderScope.on(createBtn, "click", () => {
+                const serialized = host.serializeLiteratureItem?.(target);
+                host.triggerResearchFlowOpen?.(document.defaultView, { action: "create_manuscript_from_item", item: serialized });
+              });
+              linkBtn.style.cursor = "pointer";
+              renderScope.on(linkBtn, "click", () => {
+                const serialized = host.serializeLiteratureItem?.(target);
+                host.triggerResearchFlowOpen?.(document.defaultView, { action: "link_item_to_manuscript", item: serialized });
+              });
+            }
+            btnRow.append(createBtn, linkBtn);
+            emptyCard.append(emptyText, btnRow);
+            wrap.appendChild(emptyCard);
+          }
+          body.appendChild(wrap);
+        }
+      });
+      return sectionID;
+    } catch (err) {
+      if (typeof Zotero !== "undefined") Zotero.logError?.("[PaperFlow] registerItemPaneSection error: " + err);
+      return null;
+    }
+  }
+  var RFItemPaneSection2 = {
+    registerItemPaneSection
+  };
+  if (typeof globalThis !== "undefined") {
+    globalThis.RFItemPaneSection = RFItemPaneSection2;
+  }
+  if (typeof window !== "undefined") {
+    window.RFItemPaneSection = RFItemPaneSection2;
+  }
+
   // src/host/prefs-state.ts
   var hostPrefsStateMethods = {
     ensureLocalization(doc) {
@@ -539,8 +1281,9 @@
       }
     },
     async syncStatusTagToItem(item, status) {
-      if (typeof RFArchitectureGuard !== "undefined" && RFArchitectureGuard.syncStatusTagToItem) {
-        return RFArchitectureGuard.syncStatusTagToItem(this, item, status);
+      const guard = typeof RFArchitectureGuard !== "undefined" && RFArchitectureGuard?.syncStatusTagToItem ? RFArchitectureGuard : RFArchitectureGuard2;
+      if (guard?.syncStatusTagToItem) {
+        return guard.syncStatusTagToItem(this, item, status);
       }
       if (!this.getPref("syncStatusTags", false)) {
         return true;
@@ -679,7 +1422,7 @@
   };
 
   // src/host/menus.ts
-  function isZhHostLocale() {
+  function isZhHostLocale2() {
     const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
     return !loc || loc.startsWith("zh");
   }
@@ -698,7 +1441,7 @@
       }
       const enableReader = Boolean(this.getPref("enableReaderIntegration", true));
       if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
-        const zh = isZhHostLocale();
+        const zh = isZhHostLocale2();
         try {
           this._menuManagerReader = Zotero.MenuManager.registerMenu({
             menuID: "researchflow-reader-context",
@@ -736,7 +1479,7 @@
       this.purgeStaleContextMenus();
       const showContextMenu = Boolean(this.getPref("showContextMenu", false));
       if (showContextMenu && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
-        const zh = isZhHostLocale();
+        const zh = isZhHostLocale2();
         try {
           this._menuManagerItem = Zotero.MenuManager.registerMenu({
             menuID: "researchflow-itemmenu-actions",
@@ -1393,6 +2136,13 @@
   };
 
   // src/host/file-pickers.ts
+  function isZhHostLocale3(host) {
+    const prefLang = String(host?.getPref?.("language", "") || "").toLowerCase();
+    if (prefLang === "en") return false;
+    if (prefLang === "zh") return true;
+    const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
+    return !loc || loc.startsWith("zh");
+  }
   var hostFilePickerMethods = {
     async saveShareImageFile(pngBytes, fileName, language = "en", window2 = null) {
       if (this._shareImageSavePending) return { success: false, error: "An image save is already in progress." };
@@ -1426,12 +2176,13 @@
       }
     },
     async exportDatabaseFile(window2 = null) {
+      const zh = isZhHostLocale3(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
         const win = Zotero.getMainWindow?.() || window2 || Services.wm?.getMostRecentWindow("navigator:browser");
-        if (!win?.browsingContext) throw new Error("Zotero 主窗口不可用");
-        fp.init(win, "导出 ResearchFlow 数据库", fp.modeSave);
+        if (!win?.browsingContext) throw new Error(zh ? "Zotero 主窗口不可用" : "Zotero window is unavailable");
+        fp.init(win, zh ? "导出 Zotero PaperFlow 数据库" : "Export Zotero PaperFlow Database", fp.modeSave);
         fp.defaultExtension = "json";
         fp.appendFilter("JSON Files (*.json)", "*.json");
         const dateStr = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
@@ -1442,23 +2193,24 @@
           const data = await this.loadDatabase();
           const jsonStr = JSON.stringify(data, null, 2);
           await IOUtils.writeUTF8(filePath, jsonStr);
-          this.showToast("导出成功", `数据库已保存至：${filePath}`, "success");
+          this.showToast(zh ? "导出成功" : "Export Complete", zh ? `数据库已保存至：${filePath}` : `Database saved to: ${filePath}`, "success");
           return { success: true, filePath };
         }
       } catch (err) {
         Zotero.logError?.("[PaperFlow] exportDatabaseFile error: " + err);
-        this.showToast("导出失败", String(err?.message || err), "error");
+        this.showToast(zh ? "导出失败" : "Export Failed", String(err?.message || err), "error");
         return { success: false, error: err?.message };
       }
       return { success: false, cancelled: true };
     },
     async importDatabaseFile(mode = "merge", window2 = null) {
+      const zh = isZhHostLocale3(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
         const win = Zotero.getMainWindow?.() || window2 || Services.wm?.getMostRecentWindow("navigator:browser");
-        if (!win?.browsingContext) throw new Error("Zotero 主窗口不可用");
-        fp.init(win, "选择 ResearchFlow JSON 备份文件导入", fp.modeOpen);
+        if (!win?.browsingContext) throw new Error(zh ? "Zotero 主窗口不可用" : "Zotero window is unavailable");
+        fp.init(win, zh ? "选择 Zotero PaperFlow JSON 备份文件导入" : "Select Zotero PaperFlow JSON Backup to Import", fp.modeOpen);
         fp.defaultExtension = "json";
         fp.appendFilter("JSON Files (*.json)", "*.json");
         const res = await fp.show();
@@ -1469,26 +2221,27 @@
           try {
             importedJson = JSON.parse(rawText);
           } catch (pe) {
-            throw new Error("所选文件不是合法的 JSON 格式备份");
+            throw new Error(zh ? "所选文件不是合法的 JSON 格式备份" : "Selected file is not valid JSON");
           }
           const saved = await this.importDatabase(importedJson, mode);
-          this.showToast("导入成功", `已从 ${filePath} 导入数据库`, "success");
+          this.showToast(zh ? "导入成功" : "Import Complete", zh ? `已从 ${filePath} 导入数据库` : `Database imported from ${filePath}`, "success");
           return { success: true, data: saved };
         }
       } catch (err) {
         Zotero.logError?.("[PaperFlow] importDatabaseFile error: " + err);
-        this.showToast("导入失败", String(err?.message || err), "error");
+        this.showToast(zh ? "导入失败" : "Import Failed", String(err?.message || err), "error");
         return { success: false, error: err?.message };
       }
       return { success: false, cancelled: true };
     },
     async exportDiagnosticsFile(report = null, window2 = null) {
+      const zh = isZhHostLocale3(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
         const win = Zotero.getMainWindow?.() || window2 || Services.wm?.getMostRecentWindow("navigator:browser");
-        if (!win?.browsingContext) throw new Error("Zotero 主窗口不可用");
-        fp.init(win, "导出 ResearchFlow 诊断报告", fp.modeSave);
+        if (!win?.browsingContext) throw new Error(zh ? "Zotero 主窗口不可用" : "Zotero window is unavailable");
+        fp.init(win, zh ? "导出 Zotero PaperFlow 诊断报告" : "Export Zotero PaperFlow Diagnostics", fp.modeSave);
         fp.defaultExtension = "json";
         fp.appendFilter("JSON Files (*.json)", "*.json");
         const dateStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -1498,12 +2251,12 @@
           const filePath = fp.file;
           const jsonStr = JSON.stringify(report || {}, null, 2);
           await IOUtils.writeUTF8(filePath, jsonStr);
-          this.showToast("导出成功", `诊断信息已保存至：${filePath}`, "success");
+          this.showToast(zh ? "导出成功" : "Export Complete", zh ? `诊断信息已保存至：${filePath}` : `Diagnostics saved to: ${filePath}`, "success");
           return { success: true, filePath };
         }
       } catch (err) {
         Zotero.logError?.("[PaperFlow] exportDiagnosticsFile error: " + err);
-        this.showToast("导出失败", String(err?.message || err), "error");
+        this.showToast(zh ? "导出失败" : "Export Failed", String(err?.message || err), "error");
         return { success: false, error: err?.message };
       }
       return { success: false, cancelled: true };
@@ -1513,8 +2266,9 @@
   // src/host/child-notes.ts
   var hostChildNoteMethods = {
     async syncManuscriptToChildNote(item, manuscript = null) {
-      if (typeof RFArchitectureGuard !== "undefined" && RFArchitectureGuard.syncManuscriptToChildNote) {
-        return RFArchitectureGuard.syncManuscriptToChildNote(this, item, manuscript);
+      const guard = typeof RFArchitectureGuard !== "undefined" && RFArchitectureGuard?.syncManuscriptToChildNote ? RFArchitectureGuard : RFArchitectureGuard2;
+      if (guard?.syncManuscriptToChildNote) {
+        return guard.syncManuscriptToChildNote(this, item, manuscript);
       }
       const target = getLiteratureItem(item);
       if (!target || target.deleted || typeof target.isEditable === "function" && !target.isEditable()) {
@@ -1524,202 +2278,6 @@
       return null;
     }
   };
-
-  // src/modules/ui-utils/lifecycle.ts
-  function createFallbackController() {
-    let aborted = false;
-    let reason;
-    const listeners = /* @__PURE__ */ new Set();
-    const signal = {
-      get aborted() {
-        return aborted;
-      },
-      get reason() {
-        return reason;
-      },
-      addEventListener(type, listener) {
-        if (type !== "abort" || typeof listener !== "function") return;
-        if (aborted) {
-          try {
-            listener({ type: "abort" });
-          } catch (_) {
-          }
-          return;
-        }
-        listeners.add(listener);
-      },
-      removeEventListener(type, listener) {
-        if (type !== "abort") return;
-        listeners.delete(listener);
-      }
-    };
-    return {
-      signal,
-      abort(nextReason) {
-        if (aborted) return;
-        aborted = true;
-        reason = nextReason;
-        const snapshot = Array.from(listeners);
-        listeners.clear();
-        for (const listener of snapshot) {
-          try {
-            listener({ type: "abort" });
-          } catch (_) {
-          }
-        }
-      }
-    };
-  }
-  function isNativeAbortSignal(signal) {
-    return typeof AbortSignal !== "undefined" && signal instanceof AbortSignal;
-  }
-  function createLifecycleScope(parentSignal) {
-    const controller = typeof AbortController !== "undefined" ? new AbortController() : createFallbackController();
-    const cleanups = /* @__PURE__ */ new Set();
-    let localAborted = false;
-    const runCleanups = () => {
-      const snapshot = Array.from(cleanups);
-      cleanups.clear();
-      for (const cleanup of snapshot) {
-        try {
-          cleanup();
-        } catch (_) {
-        }
-      }
-    };
-    const abort = (reason) => {
-      if (localAborted) return;
-      localAborted = true;
-      try {
-        controller.abort(reason);
-      } catch (_) {
-      }
-      runCleanups();
-    };
-    if (parentSignal) {
-      if (parentSignal.aborted) {
-        abort(parentSignal.reason);
-      } else if (typeof parentSignal.addEventListener === "function") {
-        const onParentAbort = () => abort(parentSignal.reason);
-        parentSignal.addEventListener("abort", onParentAbort, { once: true });
-        cleanups.add(() => {
-          try {
-            parentSignal.removeEventListener?.("abort", onParentAbort);
-          } catch (_) {
-          }
-        });
-      }
-    }
-    const scope = {
-      signal: controller.signal,
-      get aborted() {
-        return localAborted || Boolean(controller.signal?.aborted);
-      },
-      abort,
-      onAbort(fn) {
-        if (typeof fn !== "function") return () => {
-        };
-        if (scope.aborted) {
-          try {
-            fn();
-          } catch (_) {
-          }
-          return () => {
-          };
-        }
-        cleanups.add(fn);
-        return () => {
-          cleanups.delete(fn);
-        };
-      },
-      on(target, type, listener, options) {
-        if (!target || typeof target.addEventListener !== "function" || typeof listener !== "function" || scope.aborted) {
-          return () => {
-          };
-        }
-        const capture = typeof options === "boolean" ? options : Boolean(options?.capture);
-        const baseOpts = typeof options === "boolean" ? { capture: options } : options ? { ...options } : {};
-        const listenerOptions = isNativeAbortSignal(controller.signal) ? { ...baseOpts, signal: controller.signal } : typeof options === "boolean" ? options : options || void 0;
-        target.addEventListener(type, listener, listenerOptions);
-        const detach = () => {
-          cleanups.delete(detach);
-          if (typeof target.removeEventListener === "function") {
-            try {
-              target.removeEventListener(type, listener, capture);
-            } catch (_) {
-            }
-          }
-        };
-        cleanups.add(detach);
-        return detach;
-      },
-      setTimeout(fn, delay = 0) {
-        const st = globalThis.setTimeout;
-        const ct = globalThis.clearTimeout;
-        if (scope.aborted || typeof st !== "function") return 0;
-        let timerId = 0;
-        const cancel = () => {
-          cleanups.delete(cancel);
-          if (timerId && typeof ct === "function") {
-            ct(timerId);
-            timerId = 0;
-          }
-        };
-        cleanups.add(cancel);
-        timerId = st(() => {
-          cleanups.delete(cancel);
-          timerId = 0;
-          if (!scope.aborted) fn();
-        }, delay);
-        return timerId;
-      },
-      setInterval(fn, delay = 0) {
-        const si = globalThis.setInterval;
-        const ci = globalThis.clearInterval;
-        if (scope.aborted || typeof si !== "function") return 0;
-        let timerId = 0;
-        const cancel = () => {
-          cleanups.delete(cancel);
-          if (timerId && typeof ci === "function") {
-            ci(timerId);
-            timerId = 0;
-          }
-        };
-        cleanups.add(cancel);
-        timerId = si(() => {
-          if (!scope.aborted) fn();
-        }, delay);
-        return timerId;
-      },
-      raf(fn) {
-        const req = globalThis.requestAnimationFrame;
-        const can = globalThis.cancelAnimationFrame;
-        if (scope.aborted) return 0;
-        if (typeof req !== "function") {
-          return scope.setTimeout(() => fn(Date.now()), 0);
-        }
-        let rafId = 0;
-        const cancel = () => {
-          cleanups.delete(cancel);
-          if (rafId && typeof can === "function") {
-            can(rafId);
-            rafId = 0;
-          }
-        };
-        cleanups.add(cancel);
-        rafId = req((ts) => {
-          cleanups.delete(cancel);
-          rafId = 0;
-          if (!scope.aborted) fn(ts);
-        });
-        return rafId;
-      },
-      child() {
-        return createLifecycleScope(controller.signal);
-      }
-    };
-    return scope;
-  }
 
   // src/host/message-handler.ts
   function createHostMessageHandler(host, window2) {
@@ -1757,13 +2315,16 @@
           return;
         }
         if (data.type === "RESEARCHFLOW_READY") {
+          const isTabFrame = Boolean(iframe?.contentWindow && sourceWin === iframe.contentWindow);
           host.loadDatabase().then((storedData) => {
+            const pending = isTabFrame ? iframe._researchflowPending || null : sourceWin?._researchflowPending || null;
             replyResult({
               type: "RESEARCHFLOW_INIT_DATA",
               data: storedData,
-              pending: iframe?._researchflowPending || null
+              pending
             });
-            if (iframe) iframe._researchflowPending = null;
+            if (isTabFrame && iframe) iframe._researchflowPending = null;
+            else if (sourceWin && sourceWin._researchflowPending) sourceWin._researchflowPending = null;
           });
           return;
         }
@@ -1937,10 +2498,14 @@
         }
         if (data.type === "RESEARCHFLOW_OPEN_EXTERNAL" && data.url) {
           try {
+            const parsedUrl = new URL(String(data.url));
+            if (!["http:", "https:", "mailto:", "zotero:"].includes(parsedUrl.protocol)) {
+              return;
+            }
             if (typeof Zotero.launchURL === "function") {
-              Zotero.launchURL(data.url);
+              Zotero.launchURL(parsedUrl.href);
             } else {
-              const uri = Services.io.newURI(data.url);
+              const uri = Services.io.newURI(parsedUrl.href);
               Cc["@mozilla.org/uriloader/external-protocol-service;1"]?.getService(Ci.nsIExternalProtocolService)?.loadURI(uri);
             }
           } catch (_) {
@@ -2074,18 +2639,29 @@
     addToWindow(window2) {
       if (this._disposed || !window2 || !window2.document) return;
       const doc = window2.document;
+      const winName = String(window2.name || "");
+      if (winName === "ResearchFlow_Window" || winName === "ResearchFlow_SubWindow" || winName === "ResearchFlow_Recovery") {
+        return;
+      }
       this.purgeStaleContextMenus(window2);
-      if (doc.getElementById("researchflow-tools-menu")) return;
+      if (injectedElements.has(window2) && (!doc.getElementById("menu_ToolsPopup") || doc.getElementById("researchflow-tools-menu"))) {
+        return;
+      }
       windowScopes.get(window2)?.abort("re-inject");
       const winScope = createLifecycleScope();
       windowScopes.set(window2, winScope);
       const windowElements = [];
       this.ensureLocalization(doc);
+      const isMainBrowserWindow = Boolean(
+        doc.getElementById("menu_ToolsPopup") || doc.getElementById("zotero-item-toolbar") || doc.getElementById("zotero-items-toolbar") || doc.getElementById("zotero-tb") || window2.ZoteroPane
+      );
       const toolsPopup = doc.getElementById("menu_ToolsPopup");
-      if (toolsPopup) {
+      if (toolsPopup && !doc.getElementById("researchflow-tools-menu")) {
         const toolsItem = this.createXULElement(doc, "menuitem");
         toolsItem.id = "researchflow-tools-menu";
-        toolsItem.setAttribute("label", "Zotero PaperFlow 工作台");
+        const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith("zh");
+        toolsItem.setAttribute("data-l10n-id", "researchflow-menu-open");
+        toolsItem.setAttribute("label", zh ? "Zotero PaperFlow 工作台" : "Zotero PaperFlow Workspace");
         toolsItem.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
         toolsItem.setAttribute("class", "menuitem-iconic");
         winScope.on(toolsItem, "command", () => {
@@ -2094,11 +2670,12 @@
         toolsPopup.appendChild(toolsItem);
         windowElements.push(toolsItem);
       }
-      try {
-        if (!doc.getElementById("researchflow-tab-style")) {
-          const style = doc.createElement("style");
-          style.id = "researchflow-tab-style";
-          style.textContent = `
+      if (isMainBrowserWindow) {
+        try {
+          if (!doc.getElementById("researchflow-tab-style")) {
+            const style = doc.createElement("style");
+            style.id = "researchflow-tab-style";
+            style.textContent = `
           tab[type="researchflow"] .tab-icon,
           .tab[type="researchflow"] .tab-icon {
             list-style-image: url("${CHROME_ROOT}icons/researchflow.svg") !important;
@@ -2148,10 +2725,11 @@
             max-height: 16px !important;
           }
         `;
-          (doc.head || doc.documentElement).appendChild(style);
-          windowElements.push(style);
+            (doc.head || doc.documentElement).appendChild(style);
+            windowElements.push(style);
+          }
+        } catch (_) {
         }
-      } catch (_) {
       }
       const handleGlobalKeyDown = (e) => {
         if ((e.ctrlKey || e.metaKey) && e.altKey && (e.key === "r" || e.key === "R")) {
@@ -2170,9 +2748,11 @@
         }
       };
       winScope.on(window2, "keydown", handleGlobalKeyDown, true);
-      const handleHostMessage = createHostMessageHandler(this, window2);
-      winScope.on(window2, "message", handleHostMessage);
-      this.ensureToolbarButton(window2, windowElements, 0, winScope);
+      if (isMainBrowserWindow) {
+        const handleHostMessage = createHostMessageHandler(this, window2);
+        winScope.on(window2, "message", handleHostMessage);
+        this.ensureToolbarButton(window2, windowElements, 0, winScope);
+      }
       injectedElements.set(window2, windowElements);
     },
     removeFromWindow(window2) {
@@ -2658,8 +3238,9 @@
   // src/host/item-pane.ts
   var hostItemPaneMethods = {
     registerItemPaneSection() {
-      if (typeof RFItemPaneSection !== "undefined" && RFItemPaneSection.registerItemPaneSection) {
-        this.itemPaneSectionID = RFItemPaneSection.registerItemPaneSection(this);
+      const provider = typeof RFItemPaneSection !== "undefined" && RFItemPaneSection?.registerItemPaneSection ? RFItemPaneSection : RFItemPaneSection2;
+      if (provider?.registerItemPaneSection) {
+        this.itemPaneSectionID = provider.registerItemPaneSection(this);
       }
     }
   };
@@ -2787,6 +3368,10 @@
     };
     Zotero.ResearchFlow = Object.assign(baseHost, allHostMethods);
     Zotero.PaperFlow = Zotero.ResearchFlow;
+    if (typeof globalThis !== "undefined") {
+      if (!globalThis.RFArchitectureGuard) globalThis.RFArchitectureGuard = RFArchitectureGuard2;
+      if (!globalThis.RFItemPaneSection) globalThis.RFItemPaneSection = RFItemPaneSection2;
+    }
     Zotero.ResearchFlow.init().catch((err) => {
       Zotero.logError?.("[PaperFlow] init error: " + err);
     });

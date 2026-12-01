@@ -11,6 +11,8 @@
  */
 
 import { ADDON_ID, DEFAULT_VERSION } from './config.js';
+import { RFArchitectureGuard } from './modules/architecture-guard.js';
+import { RFItemPaneSection } from './modules/item-pane.js';
 import {
   serializeLiteratureItem,
   getLiteratureAnnotations,
@@ -71,6 +73,11 @@ declare var addonId: any;
 
   Zotero.ResearchFlow = Object.assign(baseHost, allHostMethods);
   Zotero.PaperFlow = Zotero.ResearchFlow;
+
+  if (typeof globalThis !== 'undefined') {
+    if (!(globalThis as any).RFArchitectureGuard) (globalThis as any).RFArchitectureGuard = RFArchitectureGuard;
+    if (!(globalThis as any).RFItemPaneSection) (globalThis as any).RFItemPaneSection = RFItemPaneSection;
+  }
 
   // Kickstart initialization
   Zotero.ResearchFlow.init().catch((err: any) => {

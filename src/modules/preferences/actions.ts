@@ -71,6 +71,7 @@ export function bindPreferenceActions(
       importModeSelect.addEventListener('change', onModeChange);
     }
   }
+  const activeImportModeSelect = (doc.getElementById('rf-pref-importMode') as HTMLSelectElement | null) || importModeSelect;
 
   bindClick(doc, 'rf-btn-open-workspace', () => {
     host?.openResearchFlow?.({}, win, 'tab');
@@ -89,7 +90,7 @@ export function bindPreferenceActions(
   }, scope);
 
   bindClick(doc, 'rf-btn-conflict-recovery', () => {
-    host?.openResearchFlow?.({ view: 'view-settings' }, win, 'tab');
+    host?.openResearchFlow?.({ view: 'view-settings', hash: '#paperflow-recovery' }, win, 'tab');
   }, scope);
 
   bindClick(doc, 'rf-btn-export-db', async () => {
@@ -104,7 +105,7 @@ export function bindPreferenceActions(
 
   bindClick(doc, 'rf-btn-import-file', async () => {
     if (typeof host?.importDatabaseFile !== 'function') return;
-    const mode = importModeSelect?.value || String(getPrefValue('importMode') || 'merge');
+    const mode = String(activeImportModeSelect?.value || getPrefValue('importMode') || 'merge') === 'overwrite' ? 'overwrite' : 'merge';
     const res = await host.importDatabaseFile(mode, win);
     if (res?.success) {
       setImportStatus(doc, zh ? '数据库已成功导入并同步。' : 'Database imported and synced successfully.');
@@ -115,11 +116,15 @@ export function bindPreferenceActions(
 
   bindClick(doc, 'rf-btn-restore-backup', async () => {
     if (typeof host?.restoreBackupDatabase !== 'function') return;
-    const res = await host.restoreBackupDatabase();
-    if (res && !res.error) {
-      setImportStatus(doc, zh ? '已从最近安全快照恢复数据。' : 'Restored database from latest backup snapshot.');
-    } else {
-      setImportStatus(doc, zh ? '未找到可用的本地备份快照。' : 'No local backup snapshot available.', true);
+    try {
+      const res = await host.restoreBackupDatabase();
+      if (res && !res.error) {
+        setImportStatus(doc, zh ? '已从最近安全快照恢复数据。' : 'Restored database from latest backup snapshot.');
+      } else {
+        setImportStatus(doc, res?.error || (zh ? '未找到可用的本地备份快照。' : 'No local backup snapshot available.'), true);
+      }
+    } catch (err: any) {
+      setImportStatus(doc, String(err?.message || err || (zh ? '未找到可用的本地备份快照。' : 'No local backup snapshot available.')), true);
     }
   }, scope);
 
@@ -127,6 +132,7 @@ export function bindPreferenceActions(
     if (typeof host?.exportDiagnosticsFile !== 'function') return;
     const report = {
       app: 'Zotero PaperFlow',
+      version: host?.version || '',
       exportedAt: new Date().toISOString(),
       dataFilePath: typeof host?.getDataFilePath === 'function' ? host.getDataFilePath() : null,
       preferences: {
@@ -138,6 +144,11 @@ export function bindPreferenceActions(
         autoBackupOnSave: getPrefValue('autoBackupOnSave')
       }
     };
-    await host.exportDiagnosticsFile(report, win);
+    const res = await host.exportDiagnosticsFile(report, win);
+    if (res?.success) {
+      setImportStatus(doc, zh ? `已导出诊断报告：${res.filePath || ''}` : `Exported diagnostics: ${res.filePath || ''}`);
+    } else if (res?.error) {
+      setImportStatus(doc, (zh ? '导出失败：' : 'Export failed: ') + res.error, true);
+    }
   }, scope);
 }

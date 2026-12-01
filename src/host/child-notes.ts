@@ -2,14 +2,18 @@
  * Zotero PaperFlow - Host Child Note Cloud Syncing
  */
 import { getLiteratureItem } from '../modules/academic-citation.js';
+import { RFArchitectureGuard as BuiltinArchitectureGuard } from '../modules/architecture-guard.js';
 
 declare var Zotero: any;
 declare var RFArchitectureGuard: any;
 
 export const hostChildNoteMethods = {
   async syncManuscriptToChildNote(this: any, item: any, manuscript = null) {
-    if (typeof RFArchitectureGuard !== 'undefined' && RFArchitectureGuard.syncManuscriptToChildNote) {
-      return RFArchitectureGuard.syncManuscriptToChildNote(this, item, manuscript);
+    const guard = (typeof RFArchitectureGuard !== 'undefined' && RFArchitectureGuard?.syncManuscriptToChildNote)
+      ? RFArchitectureGuard
+      : BuiltinArchitectureGuard;
+    if (guard?.syncManuscriptToChildNote) {
+      return guard.syncManuscriptToChildNote(this, item, manuscript);
     }
     const target = getLiteratureItem(item);
     if (!target || target.deleted || (typeof target.isEditable === 'function' && !target.isEditable())) {

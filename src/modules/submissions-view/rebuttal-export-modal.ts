@@ -76,6 +76,7 @@ export function openAcademicRebuttalExportModal(sub: any, man: any): void {
     ? ZoteroBridge.getPref('defaultRebuttalExportFormat', 'word')
     : (db?.settings?.defaultRebuttalExportFormat || 'word');
   if (defaultFormat === 'markdown') defaultFormat = 'md';
+  if (defaultFormat === 'html') defaultFormat = 'word';
   let currentFormat = ['word', 'md', 'latex', 'table', 'cover'].includes(defaultFormat) ? defaultFormat : 'word';
   const previewArea = document.getElementById('rebuttal-export-preview') as HTMLTextAreaElement | null;
   const wordBox = document.getElementById('rebuttal-word-preview-box');

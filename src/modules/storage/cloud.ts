@@ -57,6 +57,45 @@ export class StorageCloudSync extends StorageTombstones {
     }
   }
 
+  async testWebDAV(config: any = {}): Promise<any> {
+    const res = await this.testConnection('webdav', {
+      url: config.url,
+      username: config.username ?? config.user,
+      password: config.password ?? config.pass
+    });
+    return { success: Boolean(res.success), message: res.error || '', error: res.error || '' };
+  }
+
+  async testGitHub(config: any = {}): Promise<any> {
+    const res = await this.testConnection('github', {
+      token: config.token ?? config.pat,
+      repo: config.repo,
+      branch: config.branch || 'main'
+    });
+    return {
+      success: Boolean(res.success),
+      repoName: String(config.repo || '').trim(),
+      message: res.error || '',
+      error: res.error || ''
+    };
+  }
+
+  async importDatabase(importedData: any, mode: string = 'merge'): Promise<any> {
+    const zotero = this.getZoteroInstance();
+    if (zotero?.ResearchFlow?.importDatabase) {
+      return await zotero.ResearchFlow.importDatabase(importedData, mode);
+    }
+    const current = await this.loadAll();
+    if (typeof RFPlatform !== 'undefined' && RFPlatform.storage?.local?.set) {
+      await new Promise<void>((resolve) => {
+        RFPlatform.storage.local.set({ paperflow_pre_import_backup: { savedAt: new Date().toISOString(), database: current } }, () => resolve());
+      });
+    }
+    const incoming = await this.ensureDbShape(JSON.parse(JSON.stringify(importedData)), { stamp: true, migrateCredentials: false });
+    const nextDb = mode === 'overwrite' ? incoming : await this.mergeDatabases(current, incoming);
+    return await this.saveAll(nextDb, { replace: true, expectedRevision: current?.revision });
+  }
+
   async syncDatabaseNow(): Promise<any> {
     if (this.syncing) return { success: false, error: 'Sync already in progress' };
     this.syncing = true;

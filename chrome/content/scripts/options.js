@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.1';
+const RF_OPTIONS_RENDER_VERSION = '17.0.2';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -240,8 +240,16 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
     }
     return toastScope;
   }
-  function showGlobalToast(message, type = "info") {
-    const container = document.getElementById("toast-container");
+  function showGlobalToast2(message, type = "info") {
+    let container = document.getElementById("toast-container");
+    if (!container && document.body) {
+      container = document.createElement("div");
+      container.id = "toast-container";
+      container.className = "toast-container";
+      container.setAttribute("aria-live", "polite");
+      container.setAttribute("aria-atomic", "true");
+      document.body.appendChild(container);
+    }
     if (!container) return;
     const scope = ensureToastScope();
     const toast = document.createElement("div");
@@ -262,7 +270,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
       scope.setTimeout(() => toast.remove(), 300);
     }, 4e3);
   }
-  function showAcceptanceCelebration(submission = {}) {
+  function showAcceptanceCelebration2(submission = {}) {
     try {
       (typeof window !== "undefined" ? window : globalThis)?.acceptanceCelebrationCleanup?.();
     } catch (_) {
@@ -361,12 +369,10 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
   function activateWorkspaceView(viewId) {
     const navItems = document.querySelectorAll(".nav-item");
     const views = document.querySelectorAll(".content-view");
-    const g2 = typeof window !== "undefined" ? window : globalThis;
+    const g3 = typeof window !== "undefined" ? window : globalThis;
     if (viewId !== "view-submissions") {
-      focusEditTimerScope?.abort("view-switch");
-      focusEditTimerScope = null;
       try {
-        g2?.submissionAutoSaveCleanup?.();
+        g3?.submissionAutoSaveCleanup?.();
       } catch (_) {
       }
     }
@@ -385,45 +391,6 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
       else if (viewId === "view-settings" && typeof renderSettings === "function") renderSettings();
     } catch (err) {
       console.error("[PaperFlow] View render error:", err);
-    }
-  }
-  function focusSubmissionEditCenter() {
-    const editCenter = document.getElementById("submission-entry-editor-panel");
-    if (!editCenter) return;
-    editCenter.classList.remove("submission-edit-center-focus");
-    void editCenter.offsetWidth;
-    editCenter.classList.add("submission-edit-center-focus");
-    editCenter.scrollIntoView({ behavior: "smooth", block: "start" });
-    const titleInput = document.getElementById("sub-edit-title");
-    if (titleInput) {
-      focusEditTimerScope?.abort("re-focus");
-      focusEditTimerScope = createLifecycleScope();
-      focusEditTimerScope.setTimeout(() => {
-        titleInput.focus({ preventScroll: true });
-        titleInput.select?.();
-      }, 120);
-    }
-  }
-  function openSubmissionForEditing(subOrId, options = {}) {
-    const g2 = typeof window !== "undefined" ? window : globalThis;
-    const database = g2?.db || (typeof db !== "undefined" ? db : null);
-    const sub = typeof subOrId === "string" ? (database?.submissions || []).find((item) => item.id === subOrId) : subOrId;
-    if (!sub) {
-      showGlobalToast(t("submissionNotFound"), "error");
-      return;
-    }
-    try {
-      g2?.submissionAutoSaveCleanup?.();
-    } catch (_) {
-    }
-    if (g2) g2.selectedSubmissionId = sub.id;
-    if (options.switchView) {
-      activateWorkspaceView("view-submissions");
-    }
-    renderSubmissions({ refreshDetails: false });
-    renderSubmissionDetails(sub);
-    if (options.focusEditCenter) {
-      focusSubmissionEditCenter();
     }
   }
   function getModalFocusableElements() {
@@ -504,7 +471,6 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
     workspaceNavScope = navScope;
     if (typeof window !== "undefined") {
       navScope.on(window, "unload", () => {
-        focusEditTimerScope?.abort("unload");
         modalScope?.abort("unload");
         try {
           g?.acceptanceCelebrationCleanup?.();
@@ -570,16 +536,15 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
       });
     }
   }
-  var RF_OPTIONS_RENDER_VERSION, UI_THEME_OPTIONS, modalScope, focusEditTimerScope, workspaceNavScope, g;
+  var RF_OPTIONS_RENDER_VERSION, UI_THEME_OPTIONS, modalScope, workspaceNavScope, g;
   var init_navigation_and_modal = __esm({
     "src/modules/options/navigation-and-modal.ts"() {
       "use strict";
       init_lifecycle();
       init_toast_and_celebration();
-      RF_OPTIONS_RENDER_VERSION = "17.0.1";
+      RF_OPTIONS_RENDER_VERSION = "17.0.2";
       UI_THEME_OPTIONS = /* @__PURE__ */ new Set(["system", "light", "dark"]);
       modalScope = null;
-      focusEditTimerScope = null;
       workspaceNavScope = null;
       g = typeof globalThis !== "undefined" ? globalThis : window;
       if (!("db" in g)) g.db = null;
@@ -598,6 +563,170 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
       g.UI_THEME_OPTIONS = UI_THEME_OPTIONS;
       g.getModalLifecycleScope = getModalLifecycleScope;
       g.getModalAbortSignal = getModalAbortSignal;
+    }
+  });
+
+  // src/modules/submissions-view/checklist-and-matrix.ts
+  function collectSubmissionChecklistFromEditor() {
+    const compliance = {};
+    document.querySelectorAll("#sub-edit-compliance-checklist-container [data-checklist-key]").forEach((input) => {
+      compliance[input.dataset.checklistKey] = input.checked;
+    });
+    return compliance;
+  }
+  function collectSubmissionChecklistKeysFromEditor() {
+    return Array.from(document.querySelectorAll("#sub-edit-compliance-checklist-container [data-checklist-key]")).map((input) => ({
+      key: input.dataset.checklistKey,
+      label: input.dataset.checklistLabel || input.dataset.checklistKey
+    }));
+  }
+  function collectSubmissionReviewMatrixFromEditor() {
+    if (typeof RFReviewMatrix !== "undefined" && RFReviewMatrix.collectSubmissionReviewMatrixFromEditor) {
+      return RFReviewMatrix.collectSubmissionReviewMatrixFromEditor();
+    }
+    return [];
+  }
+  var init_checklist_and_matrix = __esm({
+    "src/modules/submissions-view/checklist-and-matrix.ts"() {
+      "use strict";
+    }
+  });
+
+  // src/modules/submissions-view/submission-state.ts
+  function setSelectedSubmissionId(id) {
+    selectedSubmissionId = id;
+    if (typeof window !== "undefined") window.selectedSubmissionId = id;
+    if (typeof globalThis !== "undefined") globalThis.selectedSubmissionId = id;
+  }
+  function setSubmissionAutoSaveCleanup(fn) {
+    submissionAutoSaveCleanup = fn;
+    if (typeof window !== "undefined") window.submissionAutoSaveCleanup = fn;
+    if (typeof globalThis !== "undefined") globalThis.submissionAutoSaveCleanup = fn;
+  }
+  function clearSubmissionAutoSave() {
+    const win = typeof window !== "undefined" ? window : globalThis;
+    try {
+      if (typeof win.submissionAutoSaveCleanup === "function") win.submissionAutoSaveCleanup();
+      else if (typeof submissionAutoSaveCleanup === "function") submissionAutoSaveCleanup();
+    } catch (_) {
+    }
+    setSubmissionAutoSaveCleanup(null);
+  }
+  var g2, selectedSubmissionId, submissionAutoSaveCleanup, pendingSubmissionSaves;
+  var init_submission_state = __esm({
+    "src/modules/submissions-view/submission-state.ts"() {
+      "use strict";
+      g2 = typeof window !== "undefined" ? window : globalThis;
+      selectedSubmissionId = g2.selectedSubmissionId || null;
+      submissionAutoSaveCleanup = g2.submissionAutoSaveCleanup || null;
+      pendingSubmissionSaves = g2.pendingSubmissionSaves || 0;
+    }
+  });
+
+  // src/modules/submissions-view/editor-sync.ts
+  var init_editor_sync = __esm({
+    "src/modules/submissions-view/editor-sync.ts"() {
+      "use strict";
+      init_checklist_and_matrix();
+      init_submission_state();
+    }
+  });
+
+  // src/modules/submissions-view/autosave-and-editor.ts
+  function focusSubmissionEditCenter() {
+    const detailPanel = document.getElementById("submission-detail-panel");
+    const editCenter = detailPanel?.querySelector("#submission-entry-editor-panel");
+    const titleInput = editCenter?.querySelector("#sub-edit-title");
+    if (!detailPanel || !editCenter) return;
+    const panelRect = detailPanel.getBoundingClientRect();
+    const editorRect = editCenter.getBoundingClientRect();
+    const targetTop = Math.max(detailPanel.scrollTop + editorRect.top - panelRect.top - 12, 0);
+    if (typeof detailPanel.scrollTo === "function") {
+      detailPanel.scrollTo({ top: targetTop, behavior: "auto" });
+    } else {
+      detailPanel.scrollTop = targetTop;
+    }
+    focusHighlightScope?.abort("re-focus");
+    const fScope = createLifecycleScope();
+    focusHighlightScope = fScope;
+    editCenter.classList.remove("submission-edit-center-focused");
+    editCenter.classList.add("submission-edit-center-focused");
+    fScope.setTimeout(() => editCenter.classList.remove("submission-edit-center-focused"), 2400);
+    if (titleInput) {
+      fScope.raf(() => {
+        try {
+          titleInput.focus({ preventScroll: true });
+        } catch (_) {
+          titleInput.focus();
+        }
+        titleInput.select();
+      });
+    }
+  }
+  function canLeaveSubmissionEditor() {
+    const w = window;
+    const editor = document.getElementById("submission-entry-editor-panel");
+    const state = editor?.querySelector("[data-submission-autosave-status]")?.dataset.state || "";
+    if (!editor || !["pending", "invalid", "error"].includes(state)) return true;
+    const plan = w.RFUI.buildSubmissionEditSyncPlan(getSubmissionEditValues("sub-edit"));
+    if (plan.ok) return true;
+    showGlobalToast(plan.error, "error");
+    document.getElementById("sub-edit-title")?.focus();
+    return false;
+  }
+  function openSubmissionForEditing(subOrId, options = {}) {
+    const w = window;
+    const g3 = typeof globalThis !== "undefined" ? globalThis : w;
+    const database = w.db || g3.db || (typeof db !== "undefined" ? db : null);
+    const sub = typeof subOrId === "string" ? (database?.submissions || []).find((item) => item.id === subOrId) : subOrId;
+    if (!sub) {
+      showGlobalToast(t("submissionNotFound"), "error");
+      return;
+    }
+    if (!canLeaveSubmissionEditor()) return;
+    clearSubmissionAutoSave();
+    setSelectedSubmissionId(sub.id);
+    if (options.switchView) {
+      if (typeof w.activateWorkspaceView === "function") {
+        w.activateWorkspaceView("view-submissions");
+      } else {
+        document.querySelector('.nav-item[data-view="view-submissions"]')?.click();
+      }
+    }
+    w.renderSubmissions?.({ refreshDetails: false });
+    w.renderSubmissionDetails?.(sub);
+    if (options.focusEditCenter) {
+      requestAnimationFrame(focusSubmissionEditCenter);
+    }
+  }
+  function getSubmissionEditValues(prefix) {
+    return {
+      title: document.getElementById(`${prefix}-title`)?.value || "",
+      firstAuthor: document.getElementById(`${prefix}-first-author`)?.value || "",
+      journal: document.getElementById(`${prefix}-journal`)?.value || "",
+      journalUrl: document.getElementById(`${prefix}-journal-url`)?.value || "",
+      externalManuscriptId: document.getElementById(`${prefix}-external-id`)?.value?.trim() || "",
+      status: document.getElementById(`${prefix}-status`)?.value || "submitted",
+      submissionDate: document.getElementById(`${prefix}-submission-date`)?.value || "",
+      firstDecisionDate: document.getElementById(`${prefix}-r1-date`)?.value || "",
+      revisionDueDate: document.getElementById(`${prefix}-revision-due`)?.value || "",
+      decisionDate: document.getElementById(`${prefix}-decision-date`)?.value || "",
+      doi: document.getElementById(`${prefix}-doi`)?.value || "",
+      articleUrl: document.getElementById(`${prefix}-article-url`)?.value || "",
+      complianceChecklist: collectSubmissionChecklistFromEditor(),
+      complianceChecklistKeys: collectSubmissionChecklistKeysFromEditor(),
+      reviewMatrix: collectSubmissionReviewMatrixFromEditor()
+    };
+  }
+  var focusHighlightScope;
+  var init_autosave_and_editor = __esm({
+    "src/modules/submissions-view/autosave-and-editor.ts"() {
+      "use strict";
+      init_checklist_and_matrix();
+      init_editor_sync();
+      init_submission_state();
+      init_lifecycle();
+      focusHighlightScope = null;
     }
   });
 
@@ -656,7 +785,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
           const existingSub = existingMan ? (db?.submissions || []).find((s) => s.manuscriptId === existingMan.id) : null;
           if (existingSub && typeof openSubmissionForEditing === "function") {
             openSubmissionForEditing(existingSub.id, { switchView: true, focusEditCenter: true });
-            showGlobalToast(currentLanguage === "zh" ? `已打开《${(detail.item.title || "").slice(0, 18)}…》的投稿与修回记录` : `Opened submission record for "${(detail.item.title || "").slice(0, 22)}..."`, "info");
+            showGlobalToast2(currentLanguage === "zh" ? `已打开《${(detail.item.title || "").slice(0, 18)}…》的投稿与修回记录` : `Opened submission record for "${(detail.item.title || "").slice(0, 22)}..."`, "info");
           } else {
             document.getElementById("btn-add-submission")?.click();
           }
@@ -664,7 +793,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
       } else if (detail.action === "link_item_to_manuscript" && detail.item) {
         const navBtn = document.querySelector('.nav-item[data-view="view-manuscripts"]');
         if (navBtn) navBtn.click();
-        showGlobalToast(`请点击要与《${(detail.item.title || "").slice(0, 20)}…》关联的稿件卡片，或在编辑窗口中保存绑定`, "info");
+        showGlobalToast2(`请点击要与《${(detail.item.title || "").slice(0, 20)}…》关联的稿件卡片，或在编辑窗口中保存绑定`, "info");
         window._pendingZoteroLinkItem = detail.item;
         if (typeof renderKanban === "function") renderKanban();
       }
@@ -727,7 +856,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
         scope.on(darkScheme, "change", handleSystemThemeChange);
       }
     }
-    const defaultTab = typeof ZoteroBridge !== "undefined" ? ZoteroBridge.getPref("defaultWorkspaceTab", "view-dashboard") : "view-dashboard";
+    const defaultTab = typeof ZoteroBridge !== "undefined" ? ZoteroBridge.getPref("defaultView", "view-dashboard") : "view-dashboard";
     if (defaultTab && defaultTab !== "view-dashboard") {
       activateWorkspaceView(defaultTab);
     }
@@ -747,17 +876,17 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
     await renderSettings();
     setupSubmissionSearch();
     setupJournalPortalListeners();
-    scope.on(document.getElementById("btn-force-sync"), "click", async () => {
+    const syncNowBtn = document.getElementById("btn-sync-cloud-now") || document.getElementById("btn-force-sync");
+    scope.on(syncNowBtn, "click", async () => {
       const provider = document.getElementById("route-db")?.value || db?.settings?.syncProviders?.metadata?.provider || "local";
       if (provider === "local") {
-        showGlobalToast(t("localSyncSummary"), "info");
+        showGlobalToast2(t("localSyncSummary"), "info");
         return;
       }
-      const btn = document.getElementById("btn-force-sync");
-      if (!btn) return;
-      const origNodes = Array.from(btn.childNodes).map((node) => node.cloneNode(true));
-      btn.textContent = "⏳ Syncing...";
-      btn.disabled = true;
+      if (!syncNowBtn) return;
+      const origNodes = Array.from(syncNowBtn.childNodes).map((node) => node.cloneNode(true));
+      syncNowBtn.textContent = currentLanguage === "zh" ? "⏳ 同步中..." : "⏳ Syncing...";
+      syncNowBtn.disabled = true;
       const result = await window.storage.syncNow();
       if (scope.aborted) return;
       if (result?.success) {
@@ -766,15 +895,21 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
         renderKanban();
         renderSubmissions();
         await renderSettings();
-        btn.textContent = "✅ Synced!";
-        showGlobalToast("Cloud database synchronized successfully.", "success");
+        syncNowBtn.textContent = currentLanguage === "zh" ? "✅ 已同步" : "✅ Synced!";
+        showGlobalToast2(
+          currentLanguage === "zh" ? "云端数据库已同步。" : "Cloud database synchronized successfully.",
+          "success"
+        );
       } else {
-        btn.textContent = "❌ Sync Failed";
-        showGlobalToast(result?.message || "Cloud sync failed. Check your provider settings.", "error");
+        syncNowBtn.textContent = currentLanguage === "zh" ? "❌ 同步失败" : "❌ Sync Failed";
+        showGlobalToast2(
+          result?.error || result?.message || (currentLanguage === "zh" ? "云端同步失败，请检查配置。" : "Cloud sync failed. Check your provider settings."),
+          "error"
+        );
       }
       scope.setTimeout(() => {
-        btn.replaceChildren(...origNodes);
-        btn.disabled = false;
+        syncNowBtn.replaceChildren(...origNodes);
+        syncNowBtn.disabled = false;
       }, 2e3);
     });
   }
@@ -783,6 +918,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
     "src/modules/options/bootstrap-and-actions.ts"() {
       "use strict";
       init_navigation_and_modal();
+      init_autosave_and_editor();
       init_lifecycle();
       actionScope = null;
       pendingActionTimerScope = null;
@@ -794,6 +930,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
   var require_options = __commonJS({
     "src/modules/options.ts"(exports, module) {
       init_navigation_and_modal();
+      init_autosave_and_editor();
       init_bootstrap_and_actions();
       bindZoteroActionListeners();
       document.addEventListener("DOMContentLoaded", () => {
@@ -810,8 +947,8 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.1';
         openModal,
         registerModalCleanup,
         closeModal,
-        showGlobalToast,
-        showAcceptanceCelebration
+        showGlobalToast: showGlobalToast2,
+        showAcceptanceCelebration: showAcceptanceCelebration2
       };
       if (typeof globalThis !== "undefined") {
         Object.assign(globalThis, optionsExports);

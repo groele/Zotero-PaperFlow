@@ -6,11 +6,10 @@ import { showGlobalToast, showAcceptanceCelebration } from './toast-and-celebrat
 
 export { showGlobalToast, showAcceptanceCelebration };
 
-export const RF_OPTIONS_RENDER_VERSION = '17.0.1';
+export const RF_OPTIONS_RENDER_VERSION = '17.0.2';
 export const UI_THEME_OPTIONS = new Set(['system', 'light', 'dark']);
 
 let modalScope: LifecycleScope | null = null;
-let focusEditTimerScope: LifecycleScope | null = null;
 let workspaceNavScope: LifecycleScope | null = null;
 
 export function getModalLifecycleScope(): LifecycleScope {
@@ -64,8 +63,6 @@ export function activateWorkspaceView(viewId: string): void {
   const views = document.querySelectorAll('.content-view');
   const g = typeof window !== 'undefined' ? (window as any) : (globalThis as any);
   if (viewId !== 'view-submissions') {
-    focusEditTimerScope?.abort('view-switch');
-    focusEditTimerScope = null;
     try { g?.submissionAutoSaveCleanup?.(); } catch (_) {}
   }
   navItems.forEach((nav: any) => {
@@ -84,47 +81,6 @@ export function activateWorkspaceView(viewId: string): void {
     else if (viewId === 'view-settings' && typeof renderSettings === 'function') renderSettings();
   } catch (err) {
     console.error('[PaperFlow] View render error:', err);
-  }
-}
-
-export function focusSubmissionEditCenter(): void {
-  const editCenter = document.getElementById('submission-entry-editor-panel');
-  if (!editCenter) return;
-  editCenter.classList.remove('submission-edit-center-focus');
-  void editCenter.offsetWidth;
-  editCenter.classList.add('submission-edit-center-focus');
-  editCenter.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const titleInput = document.getElementById('sub-edit-title') as HTMLInputElement | null;
-  if (titleInput) {
-    focusEditTimerScope?.abort('re-focus');
-    focusEditTimerScope = createLifecycleScope();
-    focusEditTimerScope.setTimeout(() => {
-      titleInput.focus({ preventScroll: true });
-      titleInput.select?.();
-    }, 120);
-  }
-}
-
-export function openSubmissionForEditing(subOrId: any, options: any = {}): void {
-  const g = typeof window !== 'undefined' ? (window as any) : (globalThis as any);
-  const database = g?.db || (typeof db !== 'undefined' ? db : null);
-  const sub = typeof subOrId === 'string'
-    ? (database?.submissions || []).find((item: any) => item.id === subOrId)
-    : subOrId;
-  if (!sub) {
-    showGlobalToast(t('submissionNotFound'), 'error');
-    return;
-  }
-
-  try { g?.submissionAutoSaveCleanup?.(); } catch (_) {}
-  if (g) g.selectedSubmissionId = sub.id;
-  if (options.switchView) {
-    activateWorkspaceView('view-submissions');
-  }
-  renderSubmissions({ refreshDetails: false });
-  renderSubmissionDetails(sub);
-  if (options.focusEditCenter) {
-    focusSubmissionEditCenter();
   }
 }
 
@@ -206,7 +162,6 @@ export function bindModalAndNavListeners(): void {
   workspaceNavScope = navScope;
   if (typeof window !== 'undefined') {
     navScope.on(window, 'unload', () => {
-      focusEditTimerScope?.abort('unload');
       modalScope?.abort('unload');
       try { g?.acceptanceCelebrationCleanup?.(); } catch (_) {}
       try { g?.submissionAutoSaveCleanup?.(); } catch (_) {}

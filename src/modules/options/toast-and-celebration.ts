@@ -25,7 +25,15 @@ function ensureToastScope(): LifecycleScope {
 }
 
 export function showGlobalToast(message: string, type = 'info'): void {
-  const container = document.getElementById('toast-container');
+  let container = document.getElementById('toast-container');
+  if (!container && document.body) {
+    container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    container.setAttribute('aria-live', 'polite');
+    container.setAttribute('aria-atomic', 'true');
+    document.body.appendChild(container);
+  }
   if (!container) return;
   const scope = ensureToastScope();
   const toast = document.createElement('div');

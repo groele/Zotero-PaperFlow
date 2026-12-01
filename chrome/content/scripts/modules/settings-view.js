@@ -218,11 +218,12 @@
 
   // src/modules/settings-view/sync-routing.ts
   function getDeviceSyncSecretsFromInputs() {
-    const webdavPass = document.getElementById("webdav-pass")?.value ?? "";
-    const githubPat = document.getElementById("github-pat")?.value ?? "";
+    const webdavPass = (document.getElementById("webdav-password") || document.getElementById("webdav-pass"))?.value ?? "";
+    const webdavUser = (document.getElementById("webdav-username") || document.getElementById("webdav-user"))?.value.trim() ?? "";
+    const githubPat = (document.getElementById("github-token") || document.getElementById("github-pat"))?.value.trim() ?? "";
     return {
-      webdav: { pass: webdavPass },
-      github: { pat: githubPat }
+      webdav: { username: webdavUser, password: webdavPass, user: webdavUser, pass: webdavPass },
+      github: { token: githubPat, pat: githubPat }
     };
   }
   async function renderSettings2() {
@@ -231,30 +232,30 @@
     if (!db.settings.syncProviders) db.settings.syncProviders = {};
     const sp = db.settings.syncProviders;
     const secrets = window.storage?.getDeviceSyncSecrets ? await window.storage.getDeviceSyncSecrets() : { webdav: {}, github: {} };
-    const langSelect = document.getElementById("settings-language");
+    const langSelect = document.getElementById("ui-language") || document.getElementById("settings-language");
     if (langSelect) {
       langSelect.value = currentLanguage;
     }
-    const themeSelect = document.getElementById("settings-theme");
+    const themeSelect = document.getElementById("ui-theme") || document.getElementById("settings-theme");
     if (themeSelect) {
       themeSelect.value = normalizeThemePreference(db.settings.profile.theme);
     }
     if (sp.metadata) {
       const routeDb = document.getElementById("route-db");
-      const autoSync = document.getElementById("settings-auto-sync");
+      const autoSync = document.getElementById("auto-cloud-sync") || document.getElementById("settings-auto-sync");
       if (routeDb) routeDb.value = sp.metadata.provider || "local";
       if (autoSync) autoSync.checked = sp.metadata.autoSync !== false;
     }
     const webdavConfig = sp.metadata?.provider === "webdav" ? sp.metadata.config : sp.webdavConfig;
-    if (webdavConfig) {
+    if (webdavConfig || secrets.webdav?.username || secrets.webdav?.user) {
       const urlInput = document.getElementById("webdav-url");
-      const userInput = document.getElementById("webdav-user");
-      if (urlInput) urlInput.value = webdavConfig.url || "";
-      if (userInput) userInput.value = webdavConfig.user || "";
+      const userInput = document.getElementById("webdav-username") || document.getElementById("webdav-user");
+      if (urlInput && webdavConfig?.url) urlInput.value = webdavConfig.url || "";
+      if (userInput) userInput.value = secrets.webdav?.username || secrets.webdav?.user || webdavConfig?.username || webdavConfig?.user || "";
     }
-    const webdavPassInput = document.getElementById("webdav-pass");
+    const webdavPassInput = document.getElementById("webdav-password") || document.getElementById("webdav-pass");
     if (webdavPassInput) {
-      webdavPassInput.value = secrets.webdav?.pass || webdavConfig?.pass || "";
+      webdavPassInput.value = secrets.webdav?.password || secrets.webdav?.pass || webdavConfig?.password || webdavConfig?.pass || "";
     }
     const githubConfig = sp.metadata?.provider === "github" ? sp.metadata.config : sp.githubConfig;
     if (githubConfig) {
@@ -263,9 +264,9 @@
       if (repoInput) repoInput.value = githubConfig.repo || "";
       if (branchInput) branchInput.value = githubConfig.branch || "main";
     }
-    const githubPatInput = document.getElementById("github-pat");
+    const githubPatInput = document.getElementById("github-token") || document.getElementById("github-pat");
     if (githubPatInput) {
-      githubPatInput.value = secrets.github?.pat || githubConfig?.pat || "";
+      githubPatInput.value = secrets.github?.token || secrets.github?.pat || githubConfig?.token || githubConfig?.pat || "";
     }
     updateSyncRouteNotice();
     if (typeof refreshConflictDrafts === "function") {
@@ -276,15 +277,16 @@
     const provider = document.getElementById("route-db")?.value || db?.settings?.syncProviders?.metadata?.provider || "local";
     const summaryKey = provider === "webdav" ? "webdavSyncSummary" : provider === "github" ? "githubSyncSummary" : "localSyncSummary";
     setText("#sync-route-summary", t(summaryKey));
-    const forceSyncBtn = document.getElementById("btn-force-sync");
+    const forceSyncBtn = document.getElementById("btn-sync-cloud-now") || document.getElementById("btn-force-sync");
     if (forceSyncBtn) {
       forceSyncBtn.disabled = provider === "local";
     }
-    const autoSyncToggle = document.getElementById("settings-auto-sync");
+    const autoSyncToggle = document.getElementById("auto-cloud-sync") || document.getElementById("settings-auto-sync");
     if (autoSyncToggle) {
       autoSyncToggle.disabled = provider === "local";
     }
-    setText("#settings-auto-sync-help", t(provider === "local" ? "autoCloudSyncLocalHelp" : "autoCloudSyncHelp"));
+    const helpSelector = document.getElementById("auto-cloud-sync-help") ? "#auto-cloud-sync-help" : "#settings-auto-sync-help";
+    setText(helpSelector, t(provider === "local" ? "autoCloudSyncLocalHelp" : "autoCloudSyncHelp"));
     const localCard = document.getElementById("settings-local-card");
     const webdavCard = document.getElementById("settings-webdav-card");
     const githubCard = document.getElementById("settings-github-card");
@@ -294,12 +296,13 @@
   }
   async function saveSettingsFromInputs({ showToast = true } = {}) {
     const routeDb = document.getElementById("route-db")?.value || "local";
-    const autoSync = document.getElementById("settings-auto-sync")?.checked !== false;
-    const language = document.getElementById("settings-language")?.value === "en" ? "en" : "zh";
-    const theme = normalizeThemePreference(document.getElementById("settings-theme")?.value);
+    const autoSync = (document.getElementById("auto-cloud-sync") || document.getElementById("settings-auto-sync"))?.checked !== false;
+    const languageVal = (document.getElementById("ui-language") || document.getElementById("settings-language"))?.value;
+    const language = languageVal === "en" ? "en" : "zh";
+    const theme = normalizeThemePreference((document.getElementById("ui-theme") || document.getElementById("settings-theme"))?.value);
     const webdavConfig = {
       url: document.getElementById("webdav-url")?.value.trim() || "",
-      user: document.getElementById("webdav-user")?.value.trim() || ""
+      user: (document.getElementById("webdav-username") || document.getElementById("webdav-user"))?.value.trim() || ""
     };
     const githubConfig = {
       repo: document.getElementById("github-repo")?.value.trim() || "",
@@ -329,7 +332,10 @@
     renderKanban();
     renderSubmissions();
     if (showToast) {
-      showGlobalToast("Cloud Sync Configuration Saved! Active on next data write.", "success");
+      showGlobalToast(
+        currentLanguage === "zh" ? "多云同步配置已保存，将在下次数据写入或手动同步时生效。" : "Cloud sync configuration saved.",
+        "success"
+      );
     }
   }
   var routingScope = createLifecycleScope();
@@ -339,67 +345,85 @@
   function bindSettingsRoutingListeners() {
     routingScope.abort();
     routingScope = createLifecycleScope();
-    routingScope.on(document.getElementById("settings-language"), "change", async () => {
-      await saveSettingsFromInputs({ showToast: false });
-      showGlobalToast(t("languageSaved"), "success");
-    });
-    routingScope.on(document.getElementById("settings-theme"), "change", async () => {
-      await saveSettingsFromInputs({ showToast: false });
-      showGlobalToast(t("appearanceSaved"), "success");
-    });
     routingScope.on(document.getElementById("route-db"), "change", () => {
       updateSyncRouteNotice();
     });
-    routingScope.on(document.getElementById("settings-auto-sync"), "change", async () => {
+    routingScope.on(document.getElementById("auto-cloud-sync") || document.getElementById("settings-auto-sync"), "change", async () => {
       await saveSettingsFromInputs({ showToast: false });
     });
-    routingScope.on(document.getElementById("btn-save-mappings"), "click", async () => {
+    routingScope.on(document.getElementById("btn-save-settings") || document.getElementById("btn-save-mappings"), "click", async () => {
       await saveSettingsFromInputs({ showToast: true });
     });
     routingScope.on(document.getElementById("btn-test-webdav"), "click", async () => {
       const url = document.getElementById("webdav-url")?.value.trim() || "";
-      const user = document.getElementById("webdav-user")?.value.trim() || "";
-      const pass = document.getElementById("webdav-pass")?.value.trim() || "";
+      const user = (document.getElementById("webdav-username") || document.getElementById("webdav-user"))?.value.trim() || "";
+      const pass = (document.getElementById("webdav-password") || document.getElementById("webdav-pass"))?.value.trim() || "";
       const statusEl = document.getElementById("webdav-status");
-      if (!statusEl) return;
       if (!url || !user || !pass) {
-        statusEl.textContent = "❌ Please fill in all WebDAV fields.";
-        statusEl.style.color = "hsl(var(--status-danger))";
+        const msg = currentLanguage === "zh" ? "请填写完整的 WebDAV 服务器地址、用户名与应用密码。" : "Please fill in all WebDAV fields.";
+        if (statusEl) {
+          statusEl.textContent = `❌ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-danger))";
+        }
+        showGlobalToast(msg, "warning");
         return;
       }
-      statusEl.textContent = "⏳ Testing connection to WebDAV...";
-      statusEl.style.color = "hsl(var(--text-secondary))";
+      if (statusEl) {
+        statusEl.textContent = currentLanguage === "zh" ? "⏳ 正在测试 WebDAV 连接..." : "⏳ Testing connection to WebDAV...";
+        statusEl.style.color = "hsl(var(--text-secondary))";
+      }
       const res = await window.storage.testWebDAV({ url, user, pass });
       if (res.success) {
-        statusEl.textContent = "✅ Connected successfully!";
-        statusEl.style.color = "hsl(var(--status-success))";
+        const msg = currentLanguage === "zh" ? "WebDAV 连接测试成功！" : "Connected successfully!";
+        if (statusEl) {
+          statusEl.textContent = `✅ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-success))";
+        }
         await saveSettingsFromInputs({ showToast: false });
+        showGlobalToast(msg, "success");
       } else {
-        statusEl.textContent = `❌ Failed: ${res.message}`;
-        statusEl.style.color = "hsl(var(--status-danger))";
+        const msg = currentLanguage === "zh" ? `连接失败: ${res.message}` : `Failed: ${res.message}`;
+        if (statusEl) {
+          statusEl.textContent = `❌ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-danger))";
+        }
+        showGlobalToast(msg, "error");
       }
     });
     routingScope.on(document.getElementById("btn-test-github"), "click", async () => {
-      const pat = document.getElementById("github-pat")?.value.trim() || "";
+      const pat = (document.getElementById("github-token") || document.getElementById("github-pat"))?.value.trim() || "";
       const repo = document.getElementById("github-repo")?.value.trim() || "";
       const branch = document.getElementById("github-branch")?.value.trim() || "main";
       const statusEl = document.getElementById("github-status");
-      if (!statusEl) return;
       if (!pat || !repo) {
-        statusEl.textContent = "❌ Please provide PAT and Repo.";
-        statusEl.style.color = "hsl(var(--status-danger))";
+        const msg = currentLanguage === "zh" ? "请填写 GitHub PAT 与仓库名称 (owner/repo)。" : "Please provide PAT and Repo.";
+        if (statusEl) {
+          statusEl.textContent = `❌ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-danger))";
+        }
+        showGlobalToast(msg, "warning");
         return;
       }
-      statusEl.textContent = "⏳ Verifying GitHub repository...";
-      statusEl.style.color = "hsl(var(--text-secondary))";
+      if (statusEl) {
+        statusEl.textContent = currentLanguage === "zh" ? "⏳ 正在验证 GitHub 仓库权限..." : "⏳ Verifying GitHub repository...";
+        statusEl.style.color = "hsl(var(--text-secondary))";
+      }
       const res = await window.storage.testGitHub({ pat, repo, branch });
       if (res.success) {
-        statusEl.textContent = `✅ Repository "${res.repoName}" Verified!`;
-        statusEl.style.color = "hsl(var(--status-success))";
+        const msg = currentLanguage === "zh" ? `仓库 "${res.repoName}" 验证成功！` : `Repository "${res.repoName}" Verified!`;
+        if (statusEl) {
+          statusEl.textContent = `✅ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-success))";
+        }
         await saveSettingsFromInputs({ showToast: false });
+        showGlobalToast(msg, "success");
       } else {
-        statusEl.textContent = `❌ Failed: ${res.message}`;
-        statusEl.style.color = "hsl(var(--status-danger))";
+        const msg = currentLanguage === "zh" ? `验证失败: ${res.message}` : `Failed: ${res.message}`;
+        if (statusEl) {
+          statusEl.textContent = `❌ ${msg}`;
+          statusEl.style.color = "hsl(var(--status-danger))";
+        }
+        showGlobalToast(msg, "error");
       }
     });
   }
@@ -424,7 +448,7 @@
     const deletedCount = (key) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
     return {
       app: "Zotero PaperFlow",
-      version: "17.0.1",
+      version: "17.0.2",
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       environment: {
         language: currentLanguage,
@@ -671,6 +695,13 @@
   function setupSettingsListeners() {
     settingsListenersScope.abort();
     settingsListenersScope = settingsViewScope.child();
+    const isZoteroEnv = Boolean(
+      typeof ZoteroBridge !== "undefined" && ZoteroBridge.isZotero || typeof window !== "undefined" && (window.Zotero || window.parent?.Zotero)
+    );
+    const nativeCard = document.getElementById("zotero-native-settings-card");
+    if (nativeCard && isZoteroEnv) {
+      nativeCard.style.display = "";
+    }
     const languageSelect = document.getElementById("ui-language");
     if (languageSelect) {
       settingsListenersScope.on(languageSelect, "change", async () => {
@@ -681,6 +712,9 @@
         db.settings.profile.language = currentLanguage;
         if (typeof applyLanguage === "function") applyLanguage();
         if (typeof refreshActiveViewForLanguage === "function") refreshActiveViewForLanguage();
+        if (isZoteroEnv && typeof ZoteroBridge?.sendToHost === "function") {
+          ZoteroBridge.sendToHost({ type: "RESEARCHFLOW_SET_PREF", key: "language", value: currentLanguage });
+        }
         languageSelect.disabled = true;
         try {
           if (window.storage?.saveAll) await window.storage.saveAll(db);
@@ -698,6 +732,9 @@
         db.settings = db.settings || {};
         db.settings.profile = db.settings.profile || {};
         db.settings.profile.theme = nextTheme;
+        if (isZoteroEnv && typeof ZoteroBridge?.sendToHost === "function") {
+          ZoteroBridge.sendToHost({ type: "RESEARCHFLOW_SET_PREF", key: "theme", value: nextTheme });
+        }
         themeSelect.disabled = true;
         try {
           if (window.storage?.saveAll) await window.storage.saveAll(db);
@@ -709,9 +746,48 @@
         }
       });
     }
+    settingsListenersScope.on(document.getElementById("btn-zotero-open-prefs"), "click", () => {
+      const zotero = typeof window !== "undefined" ? window.Zotero || window.parent?.Zotero : null;
+      if (zotero?.ResearchFlow?.openPreferencesPane) {
+        zotero.ResearchFlow.openPreferencesPane();
+      } else if (typeof ZoteroBridge?.sendToHost === "function") {
+        ZoteroBridge.sendToHost({ type: "RESEARCHFLOW_OPEN_PREFS" });
+      }
+    });
+    settingsListenersScope.on(document.getElementById("btn-zotero-sync-all-notes"), "click", async () => {
+      const btn = document.getElementById("btn-zotero-sync-all-notes");
+      const linked = (db?.manuscripts || []).filter((m) => m?.zoteroItemKey);
+      if (!linked.length) {
+        showGlobalToast(currentLanguage === "zh" ? "暂无关联 Zotero 文献的稿件。" : "No manuscripts linked to Zotero items.", "info");
+        return;
+      }
+      if (btn) btn.disabled = true;
+      let okCount = 0;
+      try {
+        for (const m of linked) {
+          const ok = await ZoteroBridge?.syncNote?.(m.zoteroItemKey, m.zoteroLibraryID);
+          if (ok) okCount += 1;
+        }
+        showGlobalToast(
+          currentLanguage === "zh" ? `已同步 ${okCount}/${linked.length} 篇稿件至 Zotero 云端笔记` : `Synced ${okCount}/${linked.length} manuscript notes to Zotero`,
+          okCount > 0 ? "success" : "warning"
+        );
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
   }
   setupSettingsListeners();
-  settingsViewScope.on(document.getElementById("btn-export-db"), "click", () => {
+  settingsViewScope.on(document.getElementById("btn-export-db"), "click", async () => {
+    const isZoteroEnv = Boolean(
+      typeof ZoteroBridge !== "undefined" && ZoteroBridge.isZotero || typeof window !== "undefined" && (window.Zotero || window.parent?.Zotero)
+    );
+    if (isZoteroEnv && typeof ZoteroBridge?.exportDatabase === "function") {
+      const res = await ZoteroBridge.exportDatabase();
+      if (res?.success) showGlobalToast(t("databaseExported"), "success");
+      else if (res?.error) showGlobalToast(res.error, "error");
+      return;
+    }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(stripCredentialsForExport(db), null, 2));
     const dlAnchorElem = document.createElement("a");
     dlAnchorElem.setAttribute("href", dataStr);
@@ -719,8 +795,17 @@
     dlAnchorElem.click();
     showGlobalToast(t("databaseExported"), "success");
   });
-  settingsViewScope.on(document.getElementById("btn-export-diagnostics"), "click", () => {
+  settingsViewScope.on(document.getElementById("btn-export-diagnostics"), "click", async () => {
     const report = buildPrivacySafeDiagnostics(db);
+    const isZoteroEnv = Boolean(
+      typeof ZoteroBridge !== "undefined" && ZoteroBridge.isZotero || typeof window !== "undefined" && (window.Zotero || window.parent?.Zotero)
+    );
+    if (isZoteroEnv && typeof ZoteroBridge?.exportDiagnostics === "function") {
+      const res = await ZoteroBridge.exportDiagnostics(report);
+      if (res?.success) showGlobalToast(t("diagnosticsExported"), "success");
+      else if (res?.error) showGlobalToast(res.error, "error");
+      return;
+    }
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(report, null, 2));
     const dlAnchorElem = document.createElement("a");
     dlAnchorElem.setAttribute("href", dataStr);
@@ -732,9 +817,10 @@
     const isZoteroEnv = Boolean(
       typeof ZoteroBridge !== "undefined" && ZoteroBridge.isZotero || typeof window !== "undefined" && (window.Zotero || window.parent?.Zotero)
     );
+    const importMode = (typeof ZoteroBridge?.getPref === "function" ? ZoteroBridge.getPref("importMode", "merge") : "merge") === "overwrite" ? "overwrite" : "merge";
     if (isZoteroEnv && typeof ZoteroBridge !== "undefined" && ZoteroBridge.importDatabase) {
       try {
-        const res = await ZoteroBridge.importDatabase("merge");
+        const res = await ZoteroBridge.importDatabase(importMode);
         if (res?.success && res.data) {
           db = res.data;
           if (typeof renderAllViews === "function") await renderAllViews();
@@ -752,7 +838,11 @@
       }
       return;
     }
-    document.getElementById("import-db-file")?.click();
+    const fileInput = document.getElementById("import-db-file");
+    if (fileInput) {
+      fileInput.dataset.importMode = importMode;
+      fileInput.click();
+    }
   });
   document.getElementById("btn-restore-import-backup")?.addEventListener("click", async () => {
     if (!confirm(t("restoreImportConfirm"))) return;

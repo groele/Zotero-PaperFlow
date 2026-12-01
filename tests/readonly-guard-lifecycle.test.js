@@ -103,7 +103,7 @@ test('authoritative versions across package.json, manifest, product.json, prefer
   const readmeEn = fs.readFileSync(path.join(root, 'README.en.md'), 'utf8');
   const updateJson = JSON.parse(fs.readFileSync(path.join(root, 'update.json'), 'utf8'));
 
-  const expectedVersion = '17.0.1';
+  const expectedVersion = '17.0.2';
   assert.equal(pkg.version, expectedVersion);
   assert.equal(manifest.version, expectedVersion);
   assert.equal(product.version, expectedVersion);
@@ -303,5 +303,39 @@ test('toolbar tooltip Fluent message is attribute-only and performance.css prese
   const outsideReducedMotion = perfCss.split('@media (prefers-reduced-motion: reduce)')[0] || '';
   assert.doesNotMatch(outsideReducedMotion, /animation\s*:\s*none/i);
   assert.match(perfCss, /@media\s*\(prefers-reduced-motion:\s*reduce\)/i);
+});
+
+test('standalone index.js bundles ItemPane and ArchitectureGuard without external scripts', async () => {
+  const registeredSections = [];
+  const savedNotes = [];
+  const addedTags = [];
+  const context = vm.createContext({
+    console,
+    ADDON_ID: 'zotero-paperflow@groele.org',
+    CHROME_ROOT: 'chrome://researchflow/content/',
+    PREF_PREFIX: 'extensions.researchflow.',
+    Services: { wm: { getEnumerator: () => ({ hasMoreElements: () => false }) } },
+    Zotero: {
+      log() {},
+      logError() {},
+      DataDirectory: { dir: '/fake/data' },
+      Prefs: { get: (k, d) => (k.endsWith('syncStatusTags') ? true : d), set() {}, registerObserver() {}, unregisterObserver() {} },
+      Item: class { constructor(type) { this.type = type; this.tags = []; } setNote(h) { this.note = h; } getNote() { return this.note; } addTag(t) { this.tags.push(t); } async saveTx() { savedNotes.push(this); } },
+      Items: { get: () => null },
+      ItemPaneManager: { registerSection: (def) => { registeredSections.push(def); return def.paneID; }, unregisterSection() {} },
+    },
+    IOUtils: { exists: async () => true, readUTF8: async () => JSON.stringify({ manuscripts: [{ id: 'm1', title: 'Host Paper', zoteroItemKey: 'K1', status: 'drafting' }], submissions: [] }), writeUTF8: async () => {} },
+    PathUtils: { join: (...p) => p.join('/') }
+  });
+  vm.runInContext(indexSource, context);
+  context.Zotero.ResearchFlow.registerItemPaneSection();
+  assert.equal(registeredSections.length, 1);
+  const item = { id: 1, libraryID: 1, key: 'K1', isRegularItem: () => true, isEditable: () => true, deleted: false, getField: () => 'Host Paper', getCreators: () => [], getAttachments: () => [], getNotes: () => [], getTags: () => [], removeTag() {}, addTag: (t) => addedTags.push(t), saveTx: async () => {} };
+  const note = await context.Zotero.ResearchFlow.syncManuscriptToChildNote(item);
+  const tagOk = await context.Zotero.ResearchFlow.syncStatusTagToItem(item, 'drafting');
+  assert.ok(note);
+  assert.equal(savedNotes.length, 1);
+  assert.equal(tagOk, true);
+  assert.deepEqual(addedTags, ['PaperFlow/02-图表初稿']);
 });
 

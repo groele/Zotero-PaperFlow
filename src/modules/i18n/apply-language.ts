@@ -91,6 +91,10 @@ export function applyLanguage(): void {
 
   setText('#view-manuscripts .view-header h1', t('manuscriptsTitle'));
   setText('#view-manuscripts .view-header .text-muted', t('manuscriptsSubtitle'));
+  setText('#zotero-collection-filter-label', currentLanguage === 'zh' ? '📁 分类:' : '📁 Collection:');
+  setOptionText('#sel-zotero-collection-filter', '', currentLanguage === 'zh' ? '全部文献分类' : 'All Collections');
+  setText('#btn-zotero-quick-import span', currentLanguage === 'zh' ? '📥 从 Zotero 选中导入' : '📥 Import Selected');
+  setTitle('#btn-zotero-quick-import', currentLanguage === 'zh' ? '直接从当前选中的 Zotero 文献导入为新稿件' : 'Import currently selected Zotero item as a new manuscript');
   setButtonText('#btn-add-manuscript', t('addManuscript'));
   setText('.kanban-col[data-status="idea"] .col-header h3', `🎯 ${t('kanbanIdea')}`);
   setText('.kanban-col[data-status="drafting"] .col-header h3', `⏳ ${t('kanbanDrafting')}`);
@@ -101,7 +105,7 @@ export function applyLanguage(): void {
   setText('#view-submissions .view-header h1', t('submissionsPageTitle'));
   setText('#view-submissions .view-header .text-muted', t('submissionsPageSubtitle'));
   setText('#btn-add-submission', t('trackNewSubmissionButton'));
-  setText('.submissions-list-panel > h3', t('activeSubmissionsTitle'));
+  setText('#submissions-list-title', t('activeSubmissionsTitle'));
   setText('#submissions-list-help', t('activeSubmissionsHelp'));
   setText('#submission-search-label', t('submissionSearch'));
   setPlaceholder('#submission-search', t('submissionSearchPlaceholder'));
@@ -113,62 +117,51 @@ export function applyLanguage(): void {
   setOptionText('#submission-search-status', 'revision', t('searchRevision'));
   setOptionText('#submission-search-status', 'accepted', t('searchAccepted'));
   setOptionText('#submission-search-status', 'rejected', t('searchRejected'));
-  setText('#submission-search-empty strong', t('searchEmpty'));
-  setText('#submission-search-empty span', t('searchEmptyHelp'));
+  setText('#submission-search-empty-title', t('searchEmpty'));
+  setText('#submission-search-empty-help', t('searchEmptyHelp'));
   setText('#submission-search-reset', t('searchReset'));
   if (typeof applySubmissionSearch === 'function') applySubmissionSearch();
   setText('#submission-detail-panel > .empty-state h3', t('submissionEmptyDetail'));
-  setText('.submission-tools-row .portal-header h3', t('journalPortalsTitle'));
-  setText('#journal-portals-help', t('journalPortalsHelp'));
+  setText('.portal-dock-title', t('journalPortalsTitle'));
+  setText('#portal-dock-help', t('journalPortalsHelp'));
   setTitle('#btn-add-portal', t('addPortalTitle'));
   document.getElementById('btn-add-portal')?.setAttribute('aria-label', t('addPortalTitle'));
 
   setText('#view-settings .view-header h1', t('settingsTitle'));
   setText('#view-settings .view-header .text-muted', t('settingsSubtitle'));
-  setText('#settings-kicker', t('settingsKicker'));
-  document.getElementById('settings-trust-summary')?.setAttribute('aria-label', t('settingsTrustSummary'));
-  setText('#settings-pill-local', t('settingsLocalFirst'));
-  setText('#settings-pill-secrets', t('settingsDeviceSecrets'));
-  setText('#settings-pill-sync', t('settingsPreferencesAutosave'));
-  setText('#settings-security-eyebrow', t('settingsSecurityEyebrow'));
   setText('#settings-security-title', t('settingsSecurityTitle'));
   setText('#settings-security-help', t('settingsSecurityHelp'));
-  setText('#settings-language-eyebrow', t('settingsLanguageEyebrow'));
   setText('#settings-language-title', t('languageCardTitle'));
-  setText('#settings-language-help', t('languageHelp'));
+  setText('#language-help', t('languageHelp'));
   setText('#settings-language-label', t('languageLabel'));
   setText('#settings-theme-label', t('appearanceLabel'));
-  setOptionText('#settings-theme', 'system', t('appearanceSystem'));
-  setOptionText('#settings-theme', 'light', t('appearanceLight'));
-  setOptionText('#settings-theme', 'dark', t('appearanceDark'));
-  setText('#settings-language-autosave', t('languageAutoSaved'));
-  setText('#settings-routing-eyebrow', t('settingsRoutingEyebrow'));
+  setOptionText('#ui-theme', 'system', t('appearanceSystem'));
+  setOptionText('#ui-theme', 'light', t('appearanceLight'));
+  setOptionText('#ui-theme', 'dark', t('appearanceDark'));
+  setText('#language-auto-save-status', t('languageAutoSaved'));
   setText('#settings-routing-title', t('cloudRoutingTitle'));
   setText('#settings-routing-help', t('storageRoutingHelp'));
   setText('#settings-route-db-label', t('routeDbLabel'));
   setOptionText('#route-db', 'local', t('optionLocalCache'));
   setOptionText('#route-db', 'webdav', t('optionWebDavDrive'));
   setOptionText('#route-db', 'github', t('optionGithubRepo'));
-  setText('#settings-auto-sync-label', t('autoCloudSyncLabel'));
-  setText('#settings-auto-sync-help', t('autoCloudSyncHelp'));
-  setButtonText('#btn-save-mappings', t('saveMappings'));
-  setButtonText('#btn-force-sync', t('forceSync'));
-  setText('#settings-route-privacy', t('settingsRoutePrivacy'));
-  setText('#settings-local-eyebrow', t('settingsLocalEyebrow'));
+  setText('#auto-cloud-sync-label', t('autoCloudSyncLabel'));
+  setText('#auto-cloud-sync-help', t('autoCloudSyncHelp'));
+  setButtonText('#btn-save-settings', t('saveMappings'));
+  setText('#btn-sync-cloud-now', t('forceSync'));
+  setText('#settings-route-privacy-note', t('settingsRoutePrivacy'));
   setText('#settings-local-title', t('settingsLocalTitle'));
   setText('#settings-local-help', t('settingsLocalHelp'));
   setText('#settings-local-point-account', t('settingsLocalPointAccount'));
   setText('#settings-local-point-sync', t('settingsLocalPointSync'));
   setText('#settings-local-point-backup', t('settingsLocalPointBackup'));
-  setText('#settings-webdav-eyebrow', t('settingsProviderEyebrow'));
   setText('#settings-webdav-title', t('webdavTitle'));
   setText('#settings-webdav-help', t('settingsWebdavHelp'));
   setText('#settings-webdav-url-label', t('webdavUrlLabel'));
   setText('#settings-webdav-user-label', t('usernameEmailLabel'));
   setText('#settings-webdav-pass-label', t('appPasswordLabel'));
-  setText('#settings-webdav-credential-note', t('settingsCredentialNote'));
+  setText('#settings-credential-note', t('settingsCredentialNote'));
   setButtonText('#btn-test-webdav', t('testWebdav'));
-  setText('#settings-github-eyebrow', t('settingsProviderEyebrow'));
   setText('#settings-github-title', t('githubTitle'));
   setText('#settings-github-help', t('settingsGithubHelp'));
   setText('#settings-github-pat-label', t('githubPatLabel'));
@@ -176,7 +169,10 @@ export function applyLanguage(): void {
   setText('#settings-github-branch-label', t('githubBranchLabel'));
   setText('#settings-github-credential-note', t('settingsGithubCredentialNote'));
   setButtonText('#btn-test-github', t('testGithub'));
-  setText('#settings-backup-eyebrow', t('settingsBackupEyebrow'));
+  setText('#settings-native-title', currentLanguage === 'zh' ? 'Zotero 10 原生深度协同' : 'Zotero 10 Native Integration');
+  setText('#settings-native-help', currentLanguage === 'zh' ? '管理 Zotero 原生数据库存储与全平台云端笔记双向同步' : 'Manage native Zotero data storage and child-note cloud syncing');
+  setText('#btn-zotero-sync-all-notes span', currentLanguage === 'zh' ? '📝 批量同步所有稿件进展至 Zotero 云笔记' : '📝 Sync All Linked Manuscripts to Child Notes');
+  setText('#btn-zotero-open-prefs span', currentLanguage === 'zh' ? '⚙️ 打开 Zotero 插件偏好设置' : '⚙️ Open Zotero Plugin Preferences');
   setText('#settings-backup-title', t('backupTitle'));
   setText('#settings-backup-help', t('backupHelp'));
   setText('#settings-backup-note', t('settingsBackupNote'));
@@ -184,20 +180,16 @@ export function applyLanguage(): void {
   setButtonText('#btn-export-diagnostics', t('exportDiagnostics'));
   setButtonText('#btn-trigger-import', t('importJson'));
   setButtonText('#btn-restore-import-backup', t('restoreImportBackup'));
-  setText('#settings-recovery-eyebrow', t('settingsBackupEyebrow'));
-  setText('#settings-recovery-title', t('recoveryTitle'));
-  setText('#settings-recovery-help', t('recoveryHelp'));
-  setText('#btn-refresh-conflicts', t('recoveryRefresh'));
-  setText('#settings-recovery-note', t('recoveryListLimit'));
   if (typeof updateSyncRouteNotice === 'function') updateSyncRouteNotice();
 
-  const langSelect = document.getElementById('settings-language') as HTMLSelectElement | null;
+  const langSelect = (document.getElementById('ui-language') || document.getElementById('settings-language')) as HTMLSelectElement | null;
   if (langSelect) langSelect.value = currentLanguage;
-  const themeSelect = document.getElementById('settings-theme') as HTMLSelectElement | null;
+  const themeSelect = (document.getElementById('ui-theme') || document.getElementById('settings-theme')) as HTMLSelectElement | null;
   if (themeSelect) {
     const normalizeTheme = (window as any).normalizeThemePreference || ((v: any) => String(v || 'system'));
     themeSelect.value = normalizeTheme(db?.settings?.profile?.theme);
   }
+  (window as any).PaperFlowRecovery?.translate?.();
 }
 
 export const defaultTimelineNameKeys: Record<string, string> = {

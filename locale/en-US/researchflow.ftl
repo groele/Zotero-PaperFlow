@@ -102,6 +102,8 @@ researchflow-pref-build-date-label = Build Date
 researchflow-pref-package-label = Official Package
 researchflow-pref-repo-label = Open-Source Repository
 researchflow-pref-btn-export-diag = 🔍 Export Sanitized Diagnostic Report (for troubleshooting)
+researchflow-pref-btn-reset-defaults = ↺ Reset All Preferences to Defaults
+researchflow-pref-reset-done = All preferences have been reset to defaults.
 
 # Dynamic Settings Field Keys
 researchflow-pref-field-window-mode-label = Default Workspace Window Mode
@@ -178,4 +180,9 @@ researchflow-pref-field-auto-sync-desc = Automatically initiates background clou
 
 researchflow-pref-field-auto-backup-on-save-label = Automatically Rotate Safety Disaster Recovery Snapshots on Save
 researchflow-pref-field-auto-backup-on-save-desc = Maintains rolling revision snapshots in the Zotero data directory to prevent data corruption.
+
+researchflow-pref-field-import-mode-label = Default Backup Import Strategy
+researchflow-pref-field-import-mode-desc = Conflict resolution strategy applied when importing data from a JSON backup file.
+researchflow-pref-opt-import-mode-merge = 🔀 Smart Merge (preserve existing unique items and merge newer records)
+researchflow-pref-opt-import-mode-overwrite = ⚠️ Full Overwrite (replace all current manuscripts and submissions with backup)
 

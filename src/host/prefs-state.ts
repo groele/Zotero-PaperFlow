@@ -4,6 +4,7 @@
 
 import { ADDON_ID, CHROME_ROOT, PREF_PREFIX } from '../config.js';
 import { getLiteratureItem } from '../modules/academic-citation.js';
+import { RFArchitectureGuard as BuiltinArchitectureGuard } from '../modules/architecture-guard.js';
 
 declare var Zotero: any;
 declare var Services: any;
@@ -140,8 +141,11 @@ export const hostPrefsStateMethods = {
   },
 
   async syncStatusTagToItem(this: any, item: any, status: any) {
-    if (typeof RFArchitectureGuard !== 'undefined' && RFArchitectureGuard.syncStatusTagToItem) {
-      return RFArchitectureGuard.syncStatusTagToItem(this, item, status);
+    const guard = (typeof RFArchitectureGuard !== 'undefined' && RFArchitectureGuard?.syncStatusTagToItem)
+      ? RFArchitectureGuard
+      : BuiltinArchitectureGuard;
+    if (guard?.syncStatusTagToItem) {
+      return guard.syncStatusTagToItem(this, item, status);
     }
     if (!this.getPref('syncStatusTags', false)) {
       return true;

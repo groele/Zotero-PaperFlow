@@ -5,8 +5,6 @@ import {
   RF_OPTIONS_RENDER_VERSION,
   UI_THEME_OPTIONS,
   activateWorkspaceView,
-  focusSubmissionEditCenter,
-  openSubmissionForEditing,
   getModalFocusableElements,
   openModal,
   registerModalCleanup,
@@ -15,6 +13,10 @@ import {
   showGlobalToast,
   showAcceptanceCelebration
 } from './options/navigation-and-modal.js';
+import {
+  focusSubmissionEditCenter,
+  openSubmissionForEditing,
+} from './submissions-view/autosave-and-editor.js';
 
 import {
   bindZoteroActionListeners,

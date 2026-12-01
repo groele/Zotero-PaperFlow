@@ -241,6 +241,8 @@ export function initPreferencesWindow(win: Window): void {
           zotero.Prefs.set(`extensions.researchflow.${key}`, val, true);
         }
         initPreferencesWindow(win);
+        const statusEl = doc.getElementById('rf-pref-status');
+        if (statusEl) statusEl.setAttribute('data-l10n-id', 'researchflow-pref-reset-done');
       }
     });
   }

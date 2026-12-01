@@ -52,13 +52,18 @@ export function createHostMessageHandler(host: any, window: any) {
         return;
       }
       if (data.type === 'RESEARCHFLOW_READY') {
+        const isTabFrame = Boolean(iframe?.contentWindow && sourceWin === iframe.contentWindow);
         host.loadDatabase().then((storedData: any) => {
+          const pending = isTabFrame
+            ? (iframe._researchflowPending || null)
+            : ((sourceWin as any)?._researchflowPending || null);
           replyResult({
             type: 'RESEARCHFLOW_INIT_DATA',
             data: storedData,
-            pending: iframe?._researchflowPending || null
+            pending
           });
-          if (iframe) iframe._researchflowPending = null;
+          if (isTabFrame && iframe) iframe._researchflowPending = null;
+          else if (sourceWin && (sourceWin as any)._researchflowPending) (sourceWin as any)._researchflowPending = null;
         });
         return;
       }
@@ -271,10 +276,14 @@ export function createHostMessageHandler(host: any, window: any) {
 
       if (data.type === 'RESEARCHFLOW_OPEN_EXTERNAL' && data.url) {
         try {
+          const parsedUrl = new URL(String(data.url));
+          if (!['http:', 'https:', 'mailto:', 'zotero:'].includes(parsedUrl.protocol)) {
+            return;
+          }
           if (typeof Zotero.launchURL === 'function') {
-            Zotero.launchURL(data.url);
+            Zotero.launchURL(parsedUrl.href);
           } else {
-            const uri = Services.io.newURI(data.url);
+            const uri = Services.io.newURI(parsedUrl.href);
             Cc['@mozilla.org/uriloader/external-protocol-service;1']
               ?.getService(Ci.nsIExternalProtocolService)
               ?.loadURI(uri);

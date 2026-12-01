@@ -3,9 +3,9 @@
  */
 import {
   activateWorkspaceView,
-  openSubmissionForEditing,
   showGlobalToast
 } from './navigation-and-modal.js';
+import { openSubmissionForEditing } from '../submissions-view/autosave-and-editor.js';
 import { createLifecycleScope, type LifecycleScope } from '../ui-utils/lifecycle.js';
 
 let actionScope: LifecycleScope | null = null;
@@ -170,7 +170,7 @@ export async function initializeWorkspace(): Promise<void> {
   }
 
   const defaultTab = typeof ZoteroBridge !== 'undefined'
-    ? ZoteroBridge.getPref('defaultWorkspaceTab', 'view-dashboard')
+    ? ZoteroBridge.getPref('defaultView', 'view-dashboard')
     : 'view-dashboard';
   if (defaultTab && defaultTab !== 'view-dashboard') {
     activateWorkspaceView(defaultTab);
@@ -195,7 +195,8 @@ export async function initializeWorkspace(): Promise<void> {
   setupSubmissionSearch();
   setupJournalPortalListeners();
 
-  scope.on(document.getElementById('btn-force-sync'), 'click', async () => {
+  const syncNowBtn = (document.getElementById('btn-sync-cloud-now') || document.getElementById('btn-force-sync')) as HTMLButtonElement | null;
+  scope.on(syncNowBtn, 'click', async () => {
     const provider = (document.getElementById('route-db') as HTMLSelectElement | null)?.value
       || db?.settings?.syncProviders?.metadata?.provider
       || 'local';
@@ -204,11 +205,10 @@ export async function initializeWorkspace(): Promise<void> {
       return;
     }
 
-    const btn = document.getElementById('btn-force-sync') as HTMLButtonElement | null;
-    if (!btn) return;
-    const origNodes = Array.from(btn.childNodes).map((node) => node.cloneNode(true));
-    btn.textContent = '⏳ Syncing...';
-    btn.disabled = true;
+    if (!syncNowBtn) return;
+    const origNodes = Array.from(syncNowBtn.childNodes).map((node) => node.cloneNode(true));
+    syncNowBtn.textContent = currentLanguage === 'zh' ? '⏳ 同步中...' : '⏳ Syncing...';
+    syncNowBtn.disabled = true;
 
     const result = await window.storage.syncNow();
     if (scope.aborted) return;
@@ -218,15 +218,21 @@ export async function initializeWorkspace(): Promise<void> {
       renderKanban();
       renderSubmissions();
       await renderSettings();
-      btn.textContent = '✅ Synced!';
-      showGlobalToast('Cloud database synchronized successfully.', 'success');
+      syncNowBtn.textContent = currentLanguage === 'zh' ? '✅ 已同步' : '✅ Synced!';
+      showGlobalToast(
+        currentLanguage === 'zh' ? '云端数据库已同步。' : 'Cloud database synchronized successfully.',
+        'success'
+      );
     } else {
-      btn.textContent = '❌ Sync Failed';
-      showGlobalToast(result?.message || 'Cloud sync failed. Check your provider settings.', 'error');
+      syncNowBtn.textContent = currentLanguage === 'zh' ? '❌ 同步失败' : '❌ Sync Failed';
+      showGlobalToast(
+        result?.error || result?.message || (currentLanguage === 'zh' ? '云端同步失败，请检查配置。' : 'Cloud sync failed. Check your provider settings.'),
+        'error'
+      );
     }
     scope.setTimeout(() => {
-      btn.replaceChildren(...origNodes);
-      btn.disabled = false;
+      syncNowBtn.replaceChildren(...origNodes);
+      syncNowBtn.disabled = false;
     }, 2000);
   });
 }

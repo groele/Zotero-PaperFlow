@@ -7,6 +7,14 @@ declare var Services: any;
 declare var ChromeUtils: any;
 declare var IOUtils: any;
 
+function isZhHostLocale(host: any): boolean {
+  const prefLang = String(host?.getPref?.('language', '') || '').toLowerCase();
+  if (prefLang === 'en') return false;
+  if (prefLang === 'zh') return true;
+  const loc = String((typeof Zotero !== 'undefined' && Zotero.locale) || '').toLowerCase();
+  return !loc || loc.startsWith('zh');
+}
+
 export const hostFilePickerMethods = {
   async saveShareImageFile(this: any, pngBytes: any, fileName: string, language = 'en', window = null) {
     if (this._shareImageSavePending) return { success: false, error: 'An image save is already in progress.' };
@@ -41,12 +49,13 @@ export const hostFilePickerMethods = {
   },
 
   async exportDatabaseFile(this: any, window = null) {
+    const zh = isZhHostLocale(this);
     try {
       const { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules/filePicker.mjs');
       const fp = new FilePicker();
       const win = Zotero.getMainWindow?.() || window || Services.wm?.getMostRecentWindow('navigator:browser');
-      if (!win?.browsingContext) throw new Error('Zotero 主窗口不可用');
-      fp.init(win, '导出 ResearchFlow 数据库', fp.modeSave);
+      if (!win?.browsingContext) throw new Error(zh ? 'Zotero 主窗口不可用' : 'Zotero window is unavailable');
+      fp.init(win, zh ? '导出 Zotero PaperFlow 数据库' : 'Export Zotero PaperFlow Database', fp.modeSave);
       fp.defaultExtension = 'json';
       fp.appendFilter('JSON Files (*.json)', '*.json');
       const dateStr = new Date().toISOString().split('T')[0];
@@ -58,24 +67,25 @@ export const hostFilePickerMethods = {
         const data = await this.loadDatabase();
         const jsonStr = JSON.stringify(data, null, 2);
         await IOUtils.writeUTF8(filePath, jsonStr);
-        this.showToast('导出成功', `数据库已保存至：${filePath}`, 'success');
+        this.showToast(zh ? '导出成功' : 'Export Complete', zh ? `数据库已保存至：${filePath}` : `Database saved to: ${filePath}`, 'success');
         return { success: true, filePath };
       }
     } catch (err: any) {
       Zotero.logError?.('[PaperFlow] exportDatabaseFile error: ' + err);
-      this.showToast('导出失败', String(err?.message || err), 'error');
+      this.showToast(zh ? '导出失败' : 'Export Failed', String(err?.message || err), 'error');
       return { success: false, error: err?.message };
     }
     return { success: false, cancelled: true };
   },
 
   async importDatabaseFile(this: any, mode = 'merge', window = null) {
+    const zh = isZhHostLocale(this);
     try {
       const { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules/filePicker.mjs');
       const fp = new FilePicker();
       const win = Zotero.getMainWindow?.() || window || Services.wm?.getMostRecentWindow('navigator:browser');
-      if (!win?.browsingContext) throw new Error('Zotero 主窗口不可用');
-      fp.init(win, '选择 ResearchFlow JSON 备份文件导入', fp.modeOpen);
+      if (!win?.browsingContext) throw new Error(zh ? 'Zotero 主窗口不可用' : 'Zotero window is unavailable');
+      fp.init(win, zh ? '选择 Zotero PaperFlow JSON 备份文件导入' : 'Select Zotero PaperFlow JSON Backup to Import', fp.modeOpen);
       fp.defaultExtension = 'json';
       fp.appendFilter('JSON Files (*.json)', '*.json');
 
@@ -87,27 +97,28 @@ export const hostFilePickerMethods = {
         try {
           importedJson = JSON.parse(rawText);
         } catch (pe) {
-          throw new Error('所选文件不是合法的 JSON 格式备份');
+          throw new Error(zh ? '所选文件不是合法的 JSON 格式备份' : 'Selected file is not valid JSON');
         }
         const saved = await this.importDatabase(importedJson, mode);
-        this.showToast('导入成功', `已从 ${filePath} 导入数据库`, 'success');
+        this.showToast(zh ? '导入成功' : 'Import Complete', zh ? `已从 ${filePath} 导入数据库` : `Database imported from ${filePath}`, 'success');
         return { success: true, data: saved };
       }
     } catch (err: any) {
       Zotero.logError?.('[PaperFlow] importDatabaseFile error: ' + err);
-      this.showToast('导入失败', String(err?.message || err), 'error');
+      this.showToast(zh ? '导入失败' : 'Import Failed', String(err?.message || err), 'error');
       return { success: false, error: err?.message };
     }
     return { success: false, cancelled: true };
   },
 
   async exportDiagnosticsFile(this: any, report = null, window = null) {
+    const zh = isZhHostLocale(this);
     try {
       const { FilePicker } = ChromeUtils.importESModule('chrome://zotero/content/modules/filePicker.mjs');
       const fp = new FilePicker();
       const win = Zotero.getMainWindow?.() || window || Services.wm?.getMostRecentWindow('navigator:browser');
-      if (!win?.browsingContext) throw new Error('Zotero 主窗口不可用');
-      fp.init(win, '导出 ResearchFlow 诊断报告', fp.modeSave);
+      if (!win?.browsingContext) throw new Error(zh ? 'Zotero 主窗口不可用' : 'Zotero window is unavailable');
+      fp.init(win, zh ? '导出 Zotero PaperFlow 诊断报告' : 'Export Zotero PaperFlow Diagnostics', fp.modeSave);
       fp.defaultExtension = 'json';
       fp.appendFilter('JSON Files (*.json)', '*.json');
       const dateStr = new Date().toISOString().slice(0, 10);
@@ -118,12 +129,12 @@ export const hostFilePickerMethods = {
         const filePath = fp.file;
         const jsonStr = JSON.stringify(report || {}, null, 2);
         await IOUtils.writeUTF8(filePath, jsonStr);
-        this.showToast('导出成功', `诊断信息已保存至：${filePath}`, 'success');
+        this.showToast(zh ? '导出成功' : 'Export Complete', zh ? `诊断信息已保存至：${filePath}` : `Diagnostics saved to: ${filePath}`, 'success');
         return { success: true, filePath };
       }
     } catch (err: any) {
       Zotero.logError?.('[PaperFlow] exportDiagnosticsFile error: ' + err);
-      this.showToast('导出失败', String(err?.message || err), 'error');
+      this.showToast(zh ? '导出失败' : 'Export Failed', String(err?.message || err), 'error');
       return { success: false, error: err?.message };
     }
     return { success: false, cancelled: true };

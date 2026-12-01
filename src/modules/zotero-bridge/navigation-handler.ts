@@ -19,6 +19,13 @@ export function handleHostNavigation(this: any, options: any): void {
   if (options.view && typeof document !== 'undefined') {
     const navBtn: HTMLElement | null = document.querySelector(`.nav-item[data-view="${options.view}"]`);
     if (navBtn) navBtn.click();
+    if (options.hash) {
+      const targetId = String(options.hash).replace(/^#/, '');
+      navScope.setTimeout(() => {
+        const el = targetId ? document.getElementById(targetId) : null;
+        el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }, 150);
+    }
   }
 
   if (options.action === 'create_manuscript_from_item' && options.item && typeof document !== 'undefined') {

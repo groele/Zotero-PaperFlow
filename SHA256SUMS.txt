@@ -1,1 +1,1 @@
-5fdf0dc78a4f3aa9f796e4dd9f978c70bd97c5621ddca19f7cd251b7ce130d48  zotero-paperflow-17.0.1.xpi
+9e43433570890a20382259c1908e4853ce3439fbb2997ff43f4f9fbc09c1d614  zotero-paperflow-17.0.2.xpi

@@ -741,6 +741,35 @@
       this.syncCredentials = credentials;
       return this.getCredentialPatch(provider, credentials[provider] || {});
     }
+    async getDeviceSyncSecrets() {
+      const creds = await this.loadSyncCredentials();
+      return {
+        webdav: {
+          username: creds?.webdav?.username || "",
+          password: creds?.webdav?.password || "",
+          user: creds?.webdav?.username || "",
+          pass: creds?.webdav?.password || ""
+        },
+        github: {
+          token: creds?.github?.token || "",
+          pat: creds?.github?.token || ""
+        }
+      };
+    }
+    async saveDeviceSyncSecrets(secrets = {}) {
+      if (secrets?.webdav) {
+        await this.saveSyncCredentials("webdav", {
+          username: secrets.webdav.username ?? secrets.webdav.user ?? "",
+          password: secrets.webdav.password ?? secrets.webdav.pass ?? ""
+        });
+      }
+      if (secrets?.github) {
+        await this.saveSyncCredentials("github", {
+          token: secrets.github.token ?? secrets.github.pat ?? ""
+        });
+      }
+      return this.getDeviceSyncSecrets();
+    }
     async migrateSyncCredentials(database) {
       const metadata = database?.settings?.syncProviders?.metadata;
       if (!metadata || typeof metadata !== "object") return;
@@ -854,6 +883,42 @@
       } catch (e) {
         return { success: false, error: e.message };
       }
+    }
+    async testWebDAV(config = {}) {
+      const res = await this.testConnection("webdav", {
+        url: config.url,
+        username: config.username ?? config.user,
+        password: config.password ?? config.pass
+      });
+      return { success: Boolean(res.success), message: res.error || "", error: res.error || "" };
+    }
+    async testGitHub(config = {}) {
+      const res = await this.testConnection("github", {
+        token: config.token ?? config.pat,
+        repo: config.repo,
+        branch: config.branch || "main"
+      });
+      return {
+        success: Boolean(res.success),
+        repoName: String(config.repo || "").trim(),
+        message: res.error || "",
+        error: res.error || ""
+      };
+    }
+    async importDatabase(importedData, mode = "merge") {
+      const zotero = this.getZoteroInstance();
+      if (zotero?.ResearchFlow?.importDatabase) {
+        return await zotero.ResearchFlow.importDatabase(importedData, mode);
+      }
+      const current = await this.loadAll();
+      if (typeof RFPlatform !== "undefined" && RFPlatform.storage?.local?.set) {
+        await new Promise((resolve) => {
+          RFPlatform.storage.local.set({ paperflow_pre_import_backup: { savedAt: (/* @__PURE__ */ new Date()).toISOString(), database: current } }, () => resolve());
+        });
+      }
+      const incoming = await this.ensureDbShape(JSON.parse(JSON.stringify(importedData)), { stamp: true, migrateCredentials: false });
+      const nextDb = mode === "overwrite" ? incoming : await this.mergeDatabases(current, incoming);
+      return await this.saveAll(nextDb, { replace: true, expectedRevision: current?.revision });
     }
     async syncDatabaseNow() {
       if (this.syncing) return { success: false, error: "Sync already in progress" };

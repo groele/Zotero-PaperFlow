@@ -193,6 +193,37 @@ export class StorageTombstones extends StoragePersistence {
     return this.getCredentialPatch(provider, credentials[provider] || {});
   }
 
+  async getDeviceSyncSecrets(): Promise<any> {
+    const creds = await this.loadSyncCredentials();
+    return {
+      webdav: {
+        username: creds?.webdav?.username || '',
+        password: creds?.webdav?.password || '',
+        user: creds?.webdav?.username || '',
+        pass: creds?.webdav?.password || ''
+      },
+      github: {
+        token: creds?.github?.token || '',
+        pat: creds?.github?.token || ''
+      }
+    };
+  }
+
+  async saveDeviceSyncSecrets(secrets: any = {}): Promise<any> {
+    if (secrets?.webdav) {
+      await this.saveSyncCredentials('webdav', {
+        username: secrets.webdav.username ?? secrets.webdav.user ?? '',
+        password: secrets.webdav.password ?? secrets.webdav.pass ?? ''
+      });
+    }
+    if (secrets?.github) {
+      await this.saveSyncCredentials('github', {
+        token: secrets.github.token ?? secrets.github.pat ?? ''
+      });
+    }
+    return this.getDeviceSyncSecrets();
+  }
+
   async migrateSyncCredentials(database: any): Promise<void> {
     const metadata = database?.settings?.syncProviders?.metadata;
     if (!metadata || typeof metadata !== 'object') return;

@@ -153,10 +153,16 @@ export const hostWindowLifecycleMethods = {
   addToWindow(this: any, window: any) {
     if (this._disposed || !window || !window.document) return;
     const doc = window.document;
+    const winName = String(window.name || '');
+    if (winName === 'ResearchFlow_Window' || winName === 'ResearchFlow_SubWindow' || winName === 'ResearchFlow_Recovery') {
+      return;
+    }
 
     this.purgeStaleContextMenus(window);
 
-    if (doc.getElementById('researchflow-tools-menu')) return;
+    if (injectedElements.has(window) && (!doc.getElementById('menu_ToolsPopup') || doc.getElementById('researchflow-tools-menu'))) {
+      return;
+    }
 
     windowScopes.get(window)?.abort('re-inject');
     const winScope = createLifecycleScope();
@@ -164,13 +170,22 @@ export const hostWindowLifecycleMethods = {
 
     const windowElements: any[] = [];
     this.ensureLocalization(doc);
+    const isMainBrowserWindow = Boolean(
+      doc.getElementById('menu_ToolsPopup') ||
+      doc.getElementById('zotero-item-toolbar') ||
+      doc.getElementById('zotero-items-toolbar') ||
+      doc.getElementById('zotero-tb') ||
+      (window as any).ZoteroPane
+    );
 
     // 1. Add to "Tools" Menu
     const toolsPopup = doc.getElementById('menu_ToolsPopup');
-    if (toolsPopup) {
+    if (toolsPopup && !doc.getElementById('researchflow-tools-menu')) {
       const toolsItem = this.createXULElement(doc, 'menuitem');
       toolsItem.id = 'researchflow-tools-menu';
-      toolsItem.setAttribute('label', 'Zotero PaperFlow 工作台');
+      const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith('zh');
+      toolsItem.setAttribute('data-l10n-id', 'researchflow-menu-open');
+      toolsItem.setAttribute('label', zh ? 'Zotero PaperFlow 工作台' : 'Zotero PaperFlow Workspace');
       toolsItem.setAttribute('image', `${CHROME_ROOT}icons/researchflow.svg`);
       toolsItem.setAttribute('class', 'menuitem-iconic');
       winScope.on(toolsItem, 'command', () => {
@@ -181,11 +196,12 @@ export const hostWindowLifecycleMethods = {
     }
 
     // 2. Inject Tab & Toolbar Icon Style
-    try {
-      if (!doc.getElementById('researchflow-tab-style')) {
-        const style = doc.createElement('style');
-        style.id = 'researchflow-tab-style';
-        style.textContent = `
+    if (isMainBrowserWindow) {
+      try {
+        if (!doc.getElementById('researchflow-tab-style')) {
+          const style = doc.createElement('style');
+          style.id = 'researchflow-tab-style';
+          style.textContent = `
           tab[type="researchflow"] .tab-icon,
           .tab[type="researchflow"] .tab-icon {
             list-style-image: url("${CHROME_ROOT}icons/researchflow.svg") !important;
@@ -235,10 +251,11 @@ export const hostWindowLifecycleMethods = {
             max-height: 16px !important;
           }
         `;
-        (doc.head || doc.documentElement).appendChild(style);
-        windowElements.push(style);
-      }
-    } catch (_) {}
+          (doc.head || doc.documentElement).appendChild(style);
+          windowElements.push(style);
+        }
+      } catch (_) {}
+    }
 
     // 3. Global Keyboard Shortcuts: Ctrl+Alt+R to open, Ctrl+Shift+R to capture/create from selection or reader
     const handleGlobalKeyDown = (e: any) => {
@@ -259,12 +276,14 @@ export const hostWindowLifecycleMethods = {
     };
     winScope.on(window, 'keydown', handleGlobalKeyDown, true);
 
-    // 4. Host-level listener for postMessages from iframes
-    const handleHostMessage = createHostMessageHandler(this, window);
-    winScope.on(window, 'message', handleHostMessage);
+    // 4. Host-level listener for postMessages from iframes / standalone windows
+    if (isMainBrowserWindow) {
+      const handleHostMessage = createHostMessageHandler(this, window);
+      winScope.on(window, 'message', handleHostMessage);
 
-    // 5. Toolbar Button Injection
-    this.ensureToolbarButton(window, windowElements, 0, winScope);
+      // 5. Toolbar Button Injection
+      this.ensureToolbarButton(window, windowElements, 0, winScope);
+    }
 
     injectedElements.set(window, windowElements);
   },

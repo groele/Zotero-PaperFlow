@@ -160,6 +160,9 @@
             document.documentElement.classList.toggle("compact-mode", isCompact);
             document.body?.classList?.toggle("compact-mode", isCompact);
           }
+          if (data.key === "language" || data.key === "theme") {
+            window.dispatchEvent(new CustomEvent("researchflow:prefs-updated", { detail: { [data.key]: data.value } }));
+          }
         }
         if (data.type === "RESEARCHFLOW_COLLECTION_UPDATED") {
           if (typeof window.refreshZoteroCollectionFilter === "function") {
@@ -261,6 +264,9 @@
                 const isCompact = Boolean(val);
                 document.documentElement.classList.toggle("compact-mode", isCompact);
                 document.body?.classList?.toggle("compact-mode", isCompact);
+              }
+              if (key === "language" || key === "theme") {
+                window.dispatchEvent(new CustomEvent("researchflow:prefs-updated", { detail: { [key]: val } }));
               }
             }
           }, this._directPrefObserverSymbol);
@@ -518,6 +524,13 @@
     if (options.view && typeof document !== "undefined") {
       const navBtn = document.querySelector(`.nav-item[data-view="${options.view}"]`);
       if (navBtn) navBtn.click();
+      if (options.hash) {
+        const targetId = String(options.hash).replace(/^#/, "");
+        navScope.setTimeout(() => {
+          const el = targetId ? document.getElementById(targetId) : null;
+          el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+        }, 150);
+      }
     }
     if (options.action === "create_manuscript_from_item" && options.item && typeof document !== "undefined") {
       const item = options.item;

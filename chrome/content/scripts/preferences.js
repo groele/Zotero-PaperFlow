@@ -197,9 +197,10 @@
         l10nDesc: "researchflow-pref-field-default-rebuttal-export-format-desc",
         type: "select",
         options: [
-          ["latex", "LaTeX 论文审稿回复专用模板 (.tex)", "researchflow-pref-opt-rebuttal-format-latex"],
-          ["markdown", "Markdown 标准格式 (.md，兼容 Typora 与 Obsidian)", "researchflow-pref-opt-rebuttal-format-markdown"],
-          ["html", "HTML 打印就绪回复信 (.html)", "researchflow-pref-opt-rebuttal-format-html"]
+          ["latex", "📄 LaTeX 宏包答复信 (.tex with tcolorbox)", "researchflow-pref-opt-rebuttal-format-latex"],
+          ["word", "📝 Word / 富文本带格式 (可在 Word/WPS 中直接编辑)", "researchflow-pref-opt-rebuttal-format-word"],
+          ["md", "📑 学术 Markdown 模版 (.md)", "researchflow-pref-opt-rebuttal-format-md"],
+          ["table", "📊 意见与修改汇总表 (Markdown Table)", "researchflow-pref-opt-rebuttal-format-table"]
         ]
       },
       {
@@ -292,6 +293,7 @@
         importModeSelect.addEventListener("change", onModeChange);
       }
     }
+    const activeImportModeSelect = doc.getElementById("rf-pref-importMode") || importModeSelect;
     bindClick(doc, "rf-btn-open-workspace", () => {
       host?.openResearchFlow?.({}, win, "tab");
     }, scope);
@@ -305,7 +307,7 @@
       host?.openResearchFlow?.({ view: "view-settings" }, win, "tab");
     }, scope);
     bindClick(doc, "rf-btn-conflict-recovery", () => {
-      host?.openResearchFlow?.({ view: "view-settings" }, win, "tab");
+      host?.openResearchFlow?.({ view: "view-settings", hash: "#paperflow-recovery" }, win, "tab");
     }, scope);
     bindClick(doc, "rf-btn-export-db", async () => {
       if (typeof host?.exportDatabaseFile !== "function") return;
@@ -318,7 +320,7 @@
     }, scope);
     bindClick(doc, "rf-btn-import-file", async () => {
       if (typeof host?.importDatabaseFile !== "function") return;
-      const mode = importModeSelect?.value || String(getPrefValue2("importMode") || "merge");
+      const mode = String(activeImportModeSelect?.value || getPrefValue2("importMode") || "merge") === "overwrite" ? "overwrite" : "merge";
       const res = await host.importDatabaseFile(mode, win);
       if (res?.success) {
         setImportStatus(doc, zh ? "数据库已成功导入并同步。" : "Database imported and synced successfully.");
@@ -328,17 +330,22 @@
     }, scope);
     bindClick(doc, "rf-btn-restore-backup", async () => {
       if (typeof host?.restoreBackupDatabase !== "function") return;
-      const res = await host.restoreBackupDatabase();
-      if (res && !res.error) {
-        setImportStatus(doc, zh ? "已从最近安全快照恢复数据。" : "Restored database from latest backup snapshot.");
-      } else {
-        setImportStatus(doc, zh ? "未找到可用的本地备份快照。" : "No local backup snapshot available.", true);
+      try {
+        const res = await host.restoreBackupDatabase();
+        if (res && !res.error) {
+          setImportStatus(doc, zh ? "已从最近安全快照恢复数据。" : "Restored database from latest backup snapshot.");
+        } else {
+          setImportStatus(doc, res?.error || (zh ? "未找到可用的本地备份快照。" : "No local backup snapshot available."), true);
+        }
+      } catch (err) {
+        setImportStatus(doc, String(err?.message || err || (zh ? "未找到可用的本地备份快照。" : "No local backup snapshot available.")), true);
       }
     }, scope);
     bindClick(doc, "rf-btn-export-diag", async () => {
       if (typeof host?.exportDiagnosticsFile !== "function") return;
       const report = {
         app: "Zotero PaperFlow",
+        version: host?.version || "",
         exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
         dataFilePath: typeof host?.getDataFilePath === "function" ? host.getDataFilePath() : null,
         preferences: {
@@ -350,7 +357,12 @@
           autoBackupOnSave: getPrefValue2("autoBackupOnSave")
         }
       };
-      await host.exportDiagnosticsFile(report, win);
+      const res = await host.exportDiagnosticsFile(report, win);
+      if (res?.success) {
+        setImportStatus(doc, zh ? `已导出诊断报告：${res.filePath || ""}` : `Exported diagnostics: ${res.filePath || ""}`);
+      } else if (res?.error) {
+        setImportStatus(doc, (zh ? "导出失败：" : "Export failed: ") + res.error, true);
+      }
     }, scope);
   }
 
@@ -768,6 +780,8 @@
             zotero.Prefs.set(`extensions.researchflow.${key}`, val, true);
           }
           initPreferencesWindow(win);
+          const statusEl = doc.getElementById("rf-pref-status");
+          if (statusEl) statusEl.setAttribute("data-l10n-id", "researchflow-pref-reset-done");
         }
       });
     }
