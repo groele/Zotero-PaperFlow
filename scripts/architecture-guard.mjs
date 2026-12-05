@@ -273,6 +273,7 @@ test('§5.3 runtime scripts contain no deprecated Gecko/Zotero APIs', (t) => {
     { re: /\bCu\.import\s*\(/, label: 'legacy Cu.import' },
     { re: /\bComponents\.(?:classes|interfaces|utils)\b/, label: 'legacy Components.*' },
     { re: /\bownerGlobal\b/, label: 'legacy ownerGlobal' },
+    { re: /\bmenu_ToolsPopup\b/, label: 'legacy Tools menu injection' },
     { re: /setAttribute\(\s*['"](?:disabled|hidden|checked|readonly|selected|open)['"]/, label: 'boolean state via setAttribute' },
     { re: /\bCheckboxStateChange\b/, label: 'legacy CheckboxStateChange event' },
   ];

@@ -4,6 +4,7 @@
 import { CHROME_ROOT } from '../config.js';
 import { createLifecycleScope, type LifecycleScope } from '../modules/ui-utils/lifecycle.js';
 import { windowScopes } from './window-lifecycle.js';
+import { isZhHostLocale } from './locale.js';
 
 declare var Zotero: any;
 declare var Services: any;
@@ -52,7 +53,7 @@ export const hostWindowUiMethods = {
       btn.id = 'researchflow-toolbar-button';
       btn.setAttribute('data-l10n-id', 'researchflow-toolbar-tooltip');
       btn.setAttribute('data-l10n-attrs', 'tooltiptext,aria-label');
-      const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith('zh');
+      const zh = isZhHostLocale(this);
       btn.setAttribute('tooltiptext', zh ? '打开 Zotero PaperFlow 工作台 (Ctrl+Alt+R)' : 'Open Zotero PaperFlow Workspace (Ctrl+Alt+R)');
       btn.setAttribute('image', `${CHROME_ROOT}icons/researchflow.svg`);
       btn.setAttribute('class', 'zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional');

@@ -160,7 +160,16 @@ export const hostWindowLifecycleMethods = {
 
     this.purgeStaleContextMenus(window);
 
-    if (injectedElements.has(window) && (!doc.getElementById('menu_ToolsPopup') || doc.getElementById('researchflow-tools-menu'))) {
+    const winType = doc.documentElement?.getAttribute?.('windowtype');
+    const isMainBrowserWindow = Boolean(
+      winType === 'navigator:browser' ||
+      doc.getElementById('zotero-item-toolbar') ||
+      doc.getElementById('zotero-items-toolbar') ||
+      doc.getElementById('zotero-tb') ||
+      (window as any).ZoteroPane
+    );
+
+    if (injectedElements.has(window) && (!isMainBrowserWindow || doc.getElementById('researchflow-toolbar-button'))) {
       return;
     }
 
@@ -170,32 +179,8 @@ export const hostWindowLifecycleMethods = {
 
     const windowElements: any[] = [];
     this.ensureLocalization(doc);
-    const isMainBrowserWindow = Boolean(
-      doc.getElementById('menu_ToolsPopup') ||
-      doc.getElementById('zotero-item-toolbar') ||
-      doc.getElementById('zotero-items-toolbar') ||
-      doc.getElementById('zotero-tb') ||
-      (window as any).ZoteroPane
-    );
 
-    // 1. Add to "Tools" Menu
-    const toolsPopup = doc.getElementById('menu_ToolsPopup');
-    if (toolsPopup && !doc.getElementById('researchflow-tools-menu')) {
-      const toolsItem = this.createXULElement(doc, 'menuitem');
-      toolsItem.id = 'researchflow-tools-menu';
-      const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith('zh');
-      toolsItem.setAttribute('data-l10n-id', 'researchflow-menu-open');
-      toolsItem.setAttribute('label', zh ? 'Zotero PaperFlow 工作台' : 'Zotero PaperFlow Workspace');
-      toolsItem.setAttribute('image', `${CHROME_ROOT}icons/researchflow.svg`);
-      toolsItem.setAttribute('class', 'menuitem-iconic');
-      winScope.on(toolsItem, 'command', () => {
-        this.triggerResearchFlowOpen(window);
-      });
-      toolsPopup.appendChild(toolsItem);
-      windowElements.push(toolsItem);
-    }
-
-    // 2. Inject Tab & Toolbar Icon Style
+    // 1. Inject Tab & Toolbar Icon Style
     if (isMainBrowserWindow) {
       try {
         if (!doc.getElementById('researchflow-tab-style')) {
@@ -241,7 +226,6 @@ export const hostWindowLifecycleMethods = {
             margin: 0 auto !important;
           }
 
-          menuitem#researchflow-tools-menu .menu-iconic-icon,
           menuitem#researchflow-itemmenu-create .menu-iconic-icon,
           menuitem#researchflow-itemmenu-link .menu-iconic-icon,
           menuitem#researchflow-collectionmenu-create .menu-iconic-icon {

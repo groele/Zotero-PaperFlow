@@ -18,6 +18,7 @@ export const ZoteroBridge: any = {
   _pendingRequestId: 0,
   _requestCallbacks: new Map<string, (val: any) => void>(),
   _pendingNavigation: null as any,
+  _consumedInitialNav: null as string | null,
   _directPrefObserverSymbol: null as any,
   _lifecycleScope: null as LifecycleScope | null,
 
@@ -63,7 +64,15 @@ export const ZoteroBridge: any = {
     if (typeof window !== 'undefined') {
       const initialOptions = window.arguments?.[0]?.options || (window as any)._researchflowPending;
       if (initialOptions) {
+        (window as any)._researchflowPending = null;
+        try {
+          this._consumedInitialNav = JSON.stringify(initialOptions);
+        } catch (_) {
+          this._consumedInitialNav = null;
+        }
         this.handleHostNavigation(initialOptions);
+      } else {
+        this._consumedInitialNav = null;
       }
     }
   },

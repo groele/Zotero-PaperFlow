@@ -6,9 +6,12 @@
 import { createLifecycleScope, type LifecycleScope } from './ui-utils/lifecycle.js';
 
 function isZhHostLocale(host: any): boolean {
-  const prefLang = String(host?.getPref?.('language', '') || '').toLowerCase();
-  if (prefLang === 'en') return false;
-  if (prefLang === 'zh') return true;
+  const hasPrefTracker = typeof Services !== 'undefined' && typeof Services?.prefs?.prefHasUserValue === 'function';
+  if (!hasPrefTracker || Services.prefs.prefHasUserValue('extensions.researchflow.language')) {
+    const prefLang = String(host?.getPref?.('language', '') || '').toLowerCase();
+    if (prefLang === 'en') return false;
+    if (prefLang === 'zh') return true;
+  }
   const loc = String((typeof Zotero !== 'undefined' && Zotero.locale) || '').toLowerCase();
   return !loc || loc.startsWith('zh');
 }
@@ -22,8 +25,10 @@ function copyToClipboard(text: string): void {
     }
   } catch (_) {}
   try {
-    const classes = (typeof Cc !== 'undefined' ? Cc : (typeof Components !== 'undefined' ? (Components as any).classes : null));
-    const interfaces = (typeof Ci !== 'undefined' ? Ci : (typeof Components !== 'undefined' ? (Components as any).interfaces : null));
+    const g = typeof globalThis !== 'undefined' ? (globalThis as any) : {};
+    const comp = typeof Components !== 'undefined' ? (Components as any) : g.Components;
+    const classes = typeof Cc !== 'undefined' ? Cc : (g.Cc || comp?.['classes']);
+    const interfaces = typeof Ci !== 'undefined' ? Ci : (g.Ci || comp?.['interfaces']);
     const clipboard = classes?.['@mozilla.org/widget/clipboardhelper;1']?.getService(interfaces?.nsIClipboardHelper);
     if (clipboard) clipboard.copyString(text);
   } catch (_) {}

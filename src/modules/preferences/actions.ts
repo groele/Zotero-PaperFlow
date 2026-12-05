@@ -2,8 +2,10 @@
  * Zotero PaperFlow Preferences - Button & Diagnostics Actions
  */
 import type { LifecycleScope } from '../ui-utils/lifecycle.js';
+import { DEFAULT_VERSION } from '../../config.js';
 
 declare var Zotero: any;
+declare var Services: any;
 
 type GetPrefFn = (key: string) => any;
 type SetPrefFn = (key: string, value: any) => void;
@@ -36,8 +38,15 @@ function bindClick(
 }
 
 function isZhLocale(doc: Document, getPrefValue: GetPrefFn): boolean {
-  const lang = String(getPrefValue('language') || doc.documentElement?.lang || 'zh').toLowerCase();
-  return lang.startsWith('zh');
+  const hasPrefTracker = typeof Services !== 'undefined' && typeof Services?.prefs?.prefHasUserValue === 'function';
+  if (!hasPrefTracker || Services.prefs.prefHasUserValue('extensions.researchflow.language')) {
+    const prefLang = String(getPrefValue('language') || '').toLowerCase();
+    if (prefLang === 'zh') return true;
+    if (prefLang === 'en') return false;
+  }
+  const zotero = typeof Zotero !== 'undefined' ? Zotero : null;
+  const hostLang = String(zotero?.locale || doc.documentElement?.lang || (typeof navigator !== 'undefined' ? navigator.language : '') || '').toLowerCase();
+  return !hostLang || hostLang.startsWith('zh');
 }
 
 export function bindPreferenceActions(
@@ -132,7 +141,7 @@ export function bindPreferenceActions(
     if (typeof host?.exportDiagnosticsFile !== 'function') return;
     const report = {
       app: 'Zotero PaperFlow',
-      version: host?.version || '',
+      version: host?.version || DEFAULT_VERSION,
       exportedAt: new Date().toISOString(),
       dataFilePath: typeof host?.getDataFilePath === 'function' ? host.getDataFilePath() : null,
       preferences: {

@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.2';
+const RF_OPTIONS_RENDER_VERSION = '17.0.3';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -542,7 +542,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.2';
       "use strict";
       init_lifecycle();
       init_toast_and_celebration();
-      RF_OPTIONS_RENDER_VERSION = "17.0.2";
+      RF_OPTIONS_RENDER_VERSION = "17.0.3";
       UI_THEME_OPTIONS = /* @__PURE__ */ new Set(["system", "light", "dark"]);
       modalScope = null;
       workspaceNavScope = null;
@@ -793,7 +793,11 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.2';
       } else if (detail.action === "link_item_to_manuscript" && detail.item) {
         const navBtn = document.querySelector('.nav-item[data-view="view-manuscripts"]');
         if (navBtn) navBtn.click();
-        showGlobalToast2(`请点击要与《${(detail.item.title || "").slice(0, 20)}…》关联的稿件卡片，或在编辑窗口中保存绑定`, "info");
+        const titleSlice = (detail.item.title || "").slice(0, 20);
+        showGlobalToast2(
+          currentLanguage === "zh" ? `请点击要与《${titleSlice}…》关联的稿件卡片，或在编辑窗口中保存绑定` : `Click a manuscript card to link with "${titleSlice}..."`,
+          "info"
+        );
         window._pendingZoteroLinkItem = detail.item;
         if (typeof renderKanban === "function") renderKanban();
       }
@@ -822,9 +826,14 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.2';
         if (db?.settings?.profile) db.settings.profile.theme = e.detail.theme;
         if (typeof applyThemePreference === "function") applyThemePreference(e.detail.theme);
       }
-      if (typeof renderDashboard === "function") renderDashboard();
-      if (typeof renderKanban === "function") renderKanban();
-      if (typeof renderSubmissions === "function") renderSubmissions();
+      const activeView = document.querySelector(".content-view.active")?.id || "view-dashboard";
+      const dirtyViews = window.RFUI?.getDirtyViewsSet?.();
+      ["view-dashboard", "view-manuscripts", "view-submissions"].forEach((vid) => {
+        if (vid !== activeView) dirtyViews?.add(vid);
+      });
+      if (activeView === "view-dashboard" && typeof renderDashboard === "function") renderDashboard();
+      else if (activeView === "view-manuscripts" && typeof renderKanban === "function") renderKanban();
+      else if (activeView === "view-submissions" && typeof renderSubmissions === "function") renderSubmissions();
     });
   }
   async function initializeWorkspace() {

@@ -298,7 +298,7 @@
     const routeDb = document.getElementById("route-db")?.value || "local";
     const autoSync = (document.getElementById("auto-cloud-sync") || document.getElementById("settings-auto-sync"))?.checked !== false;
     const languageVal = (document.getElementById("ui-language") || document.getElementById("settings-language"))?.value;
-    const language = languageVal === "en" ? "en" : "zh";
+    const language = languageVal === "en" ? "en" : languageVal === "zh" ? "zh" : currentLanguage === "en" ? "en" : "zh";
     const theme = normalizeThemePreference((document.getElementById("ui-theme") || document.getElementById("settings-theme"))?.value);
     const webdavConfig = {
       url: document.getElementById("webdav-url")?.value.trim() || "",
@@ -328,9 +328,14 @@
     }
     await window.storage.saveAll(db);
     applyLanguage();
-    renderDashboard();
-    renderKanban();
-    renderSubmissions();
+    const activeView = document.querySelector(".content-view.active")?.id || "view-dashboard";
+    const dirtyViews = window.RFUI?.getDirtyViewsSet?.();
+    ["view-dashboard", "view-manuscripts", "view-submissions"].forEach((vid) => {
+      if (vid !== activeView) dirtyViews?.add(vid);
+    });
+    if (activeView === "view-dashboard") renderDashboard();
+    else if (activeView === "view-manuscripts") renderKanban();
+    else if (activeView === "view-submissions") renderSubmissions();
     if (showToast) {
       showGlobalToast(
         currentLanguage === "zh" ? "多云同步配置已保存，将在下次数据写入或手动同步时生效。" : "Cloud sync configuration saved.",
@@ -448,7 +453,7 @@
     const deletedCount = (key) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
     return {
       app: "Zotero PaperFlow",
-      version: "17.0.2",
+      version: "17.0.3",
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       environment: {
         language: currentLanguage,

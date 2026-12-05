@@ -115,7 +115,7 @@ export async function saveSettingsFromInputs({ showToast = true } = {}): Promise
   const routeDb = (document.getElementById('route-db') as HTMLSelectElement | null)?.value || 'local';
   const autoSync = ((document.getElementById('auto-cloud-sync') || document.getElementById('settings-auto-sync')) as HTMLInputElement | null)?.checked !== false;
   const languageVal = ((document.getElementById('ui-language') || document.getElementById('settings-language')) as HTMLSelectElement | null)?.value;
-  const language = languageVal === 'en' ? 'en' : 'zh';
+  const language = languageVal === 'en' ? 'en' : (languageVal === 'zh' ? 'zh' : (currentLanguage === 'en' ? 'en' : 'zh'));
   const theme = normalizeThemePreference(((document.getElementById('ui-theme') || document.getElementById('settings-theme')) as HTMLSelectElement | null)?.value);
 
   const webdavConfig = {
@@ -149,9 +149,14 @@ export async function saveSettingsFromInputs({ showToast = true } = {}): Promise
   }
   await window.storage.saveAll(db);
   applyLanguage();
-  renderDashboard();
-  renderKanban();
-  renderSubmissions();
+  const activeView = document.querySelector('.content-view.active')?.id || 'view-dashboard';
+  const dirtyViews = window.RFUI?.getDirtyViewsSet?.();
+  ['view-dashboard', 'view-manuscripts', 'view-submissions'].forEach((vid) => {
+    if (vid !== activeView) dirtyViews?.add(vid);
+  });
+  if (activeView === 'view-dashboard') renderDashboard();
+  else if (activeView === 'view-manuscripts') renderKanban();
+  else if (activeView === 'view-submissions') renderSubmissions();
   if (showToast) {
     showGlobalToast(
       currentLanguage === 'zh'

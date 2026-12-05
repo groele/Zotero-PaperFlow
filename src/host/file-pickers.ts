@@ -2,18 +2,12 @@
  * Zotero PaperFlow - Host File Pickers & Exporters
  */
 
+import { isZhHostLocale } from './locale.js';
+
 declare var Zotero: any;
 declare var Services: any;
 declare var ChromeUtils: any;
 declare var IOUtils: any;
-
-function isZhHostLocale(host: any): boolean {
-  const prefLang = String(host?.getPref?.('language', '') || '').toLowerCase();
-  if (prefLang === 'en') return false;
-  if (prefLang === 'zh') return true;
-  const loc = String((typeof Zotero !== 'undefined' && Zotero.locale) || '').toLowerCase();
-  return !loc || loc.startsWith('zh');
-}
 
 export const hostFilePickerMethods = {
   async saveShareImageFile(this: any, pngBytes: any, fileName: string, language = 'en', window = null) {

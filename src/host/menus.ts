@@ -2,14 +2,10 @@
  * Zotero PaperFlow - Host Context Menus
  */
 import { ADDON_ID, CHROME_ROOT } from '../config.js';
+import { isZhHostLocale } from './locale.js';
 
 declare var Zotero: any;
 declare var Services: any;
-
-function isZhHostLocale(): boolean {
-  const loc = String((typeof Zotero !== 'undefined' && Zotero.locale) || '').toLowerCase();
-  return !loc || loc.startsWith('zh');
-}
 
 export const hostMenuMethods = {
   registerMenus(this: any) {
@@ -27,7 +23,7 @@ export const hostMenuMethods = {
 
     const enableReader = Boolean(this.getPref('enableReaderIntegration', true));
     if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === 'function') {
-      const zh = isZhHostLocale();
+      const zh = isZhHostLocale(this);
       try {
         this._menuManagerReader = Zotero.MenuManager.registerMenu({
           menuID: 'researchflow-reader-context',
@@ -69,7 +65,7 @@ export const hostMenuMethods = {
 
     const showContextMenu = Boolean(this.getPref('showContextMenu', false));
     if (showContextMenu && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === 'function') {
-      const zh = isZhHostLocale();
+      const zh = isZhHostLocale(this);
       try {
         this._menuManagerItem = Zotero.MenuManager.registerMenu({
           menuID: 'researchflow-itemmenu-actions',
@@ -112,6 +108,7 @@ export const hostMenuMethods = {
 
   purgeStaleContextMenus(this: any, targetWindow?: any) {
     const staleMenuIds = [
+      'researchflow-tools-menu',
       'researchflow-tools-preferences',
       'researchflow-itemmenu-separator',
       'researchflow-itemmenu-create',

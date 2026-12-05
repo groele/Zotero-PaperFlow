@@ -5,6 +5,15 @@ import { createLifecycleScope, type LifecycleScope } from '../ui-utils/lifecycle
 
 let pendingNavigationScope: LifecycleScope | null = null;
 
+function isZhNavigationLocale(): boolean {
+  const g = typeof globalThis !== 'undefined' ? (globalThis as any) : (typeof window !== 'undefined' ? window : {});
+  const lang = g?.currentLanguage || g?.db?.settings?.profile?.language;
+  if (lang === 'zh') return true;
+  if (lang === 'en') return false;
+  const loc = String(g?.Zotero?.locale || g?.parent?.Zotero?.locale || (typeof navigator !== 'undefined' ? navigator.language : '') || '').toLowerCase();
+  return !loc || loc.startsWith('zh');
+}
+
 export function handleHostNavigation(this: any, options: any): void {
   if (!options || typeof options !== 'object' || typeof window === 'undefined') return;
   if (!(window as any)._researchflowWorkspaceReady) {
@@ -54,7 +63,11 @@ export function handleHostNavigation(this: any, options: any): void {
           status: 'idea'
         });
         if (typeof (window as any).showGlobalToast === 'function') {
-          (window as any).showGlobalToast(`已从 Zotero 文献《${(item.title || '').slice(0, 18)}…》导入元数据`, 'success');
+          const titleSlice = (item.title || '').slice(0, 18);
+          const msg = isZhNavigationLocale()
+            ? `已从 Zotero 文献《${titleSlice}…》导入元数据`
+            : `Imported metadata from "${titleSlice}..."`;
+          (window as any).showGlobalToast(msg, 'success');
         }
       }
     }, 200);
@@ -74,11 +87,16 @@ export function handleHostNavigation(this: any, options: any): void {
 
     navScope.setTimeout(() => {
       if (typeof (window as any).openManuscriptModal === 'function') {
+        const zh = isZhNavigationLocale();
         const excerptText = options.excerpt
-          ? `【PDF 第 ${options.page || 1} 页原文摘录】\n${options.excerpt}\n\n[📖 在 Zotero 阅读器中查看原文](${options.pdfLink || ''})`
+          ? (zh
+            ? `【PDF 第 ${options.page || 1} 页原文摘录】\n${options.excerpt}\n\n[📖 在 Zotero 阅读器中查看原文](${options.pdfLink || ''})`
+            : `[PDF Page ${options.page || 1} Excerpt]\n${options.excerpt}\n\n[📖 Open in Zotero Reader](${options.pdfLink || ''})`)
           : (options.item?.abstract || '');
         (window as any).openManuscriptModal(null, {
-          title: options.item?.title ? `研读笔记：${options.item.title}` : 'PDF 摘录笔记',
+          title: options.item?.title
+            ? (zh ? `研读笔记：${options.item.title}` : `Reading Note: ${options.item.title}`)
+            : (zh ? 'PDF 摘录笔记' : 'PDF Excerpt Note'),
           publication: options.item?.publication || '',
           abstract: excerptText,
           authors: options.item?.authors || '',
@@ -94,7 +112,12 @@ export function handleHostNavigation(this: any, options: any): void {
           status: 'idea'
         });
         if (typeof (window as any).showGlobalToast === 'function') {
-          (window as any).showGlobalToast(`已从 PDF 第 ${options.page || 1} 页载入摘录内容与文献关联`, 'success');
+          (window as any).showGlobalToast(
+            zh
+              ? `已从 PDF 第 ${options.page || 1} 页载入摘录内容与文献关联`
+              : `Loaded excerpt from PDF page ${options.page || 1}`,
+            'success'
+          );
         }
       }
     }, 200);
@@ -104,12 +127,16 @@ export function handleHostNavigation(this: any, options: any): void {
 
     navScope.setTimeout(() => {
       if (typeof (window as any).openManuscriptModal === 'function') {
+        const zh = isZhNavigationLocale();
         const colItems = options.items || [];
         const summary = colItems.slice(0, 5).map((it: any, idx: number) => `${idx + 1}. ${it.title} (${it.authors || ''} ${it.year || ''})`.trim()).join('\n');
+        const colName = options.collectionName || (zh ? '文献分类' : 'Collection');
         (window as any).openManuscriptModal(null, {
-          title: `${options.collectionName || '文献分类'} 论文写作管线`,
+          title: zh ? `${colName} 论文写作管线` : `${colName} Manuscript Pipeline`,
           publication: '',
-          abstract: `基于 Zotero 分类【${options.collectionName || '文献分类'}】创建。\n共包含文献 ${colItems.length} 篇：\n${summary}${colItems.length > 5 ? '\n…' : ''}`,
+          abstract: zh
+            ? `基于 Zotero 分类【${colName}】创建。\n共包含文献 ${colItems.length} 篇：\n${summary}${colItems.length > 5 ? '\n…' : ''}`
+            : `Created from Zotero collection "${colName}" (${colItems.length} item(s)):\n${summary}${colItems.length > 5 ? '\n...' : ''}`,
           authors: '',
           doi: '',
           zoteroItemKey: colItems[0]?.key || '',
@@ -118,7 +145,12 @@ export function handleHostNavigation(this: any, options: any): void {
           status: 'idea'
         });
         if (typeof (window as any).showGlobalToast === 'function') {
-          (window as any).showGlobalToast(`已基于分类【${options.collectionName || ''}】初始化论文稿件管线`, 'success');
+          (window as any).showGlobalToast(
+            zh
+              ? `已基于分类【${options.collectionName || ''}】初始化论文稿件管线`
+              : `Initialized manuscript pipeline for "${colName}"`,
+            'success'
+          );
         }
       }
     }, 200);

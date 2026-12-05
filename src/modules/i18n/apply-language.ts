@@ -88,6 +88,7 @@ export function applyLanguage(): void {
   if (summaryCards[3]) summaryCards[3].textContent = t('metricSubmitAccept');
   const recentHeads = document.querySelectorAll('#view-dashboard .recent-box h3');
   if (recentHeads[0]) recentHeads[0].textContent = t('timelineAlerts');
+  setTitle('#btn-dashboard-export-all-ics', currentLanguage === 'zh' ? '导出全部修回截止日历 (.ics)' : 'Export all revision deadlines (.ics)');
 
   setText('#view-manuscripts .view-header h1', t('manuscriptsTitle'));
   setText('#view-manuscripts .view-header .text-muted', t('manuscriptsSubtitle'));

@@ -216,6 +216,10 @@ export function initPreferencesWindow(win: Window): void {
             if (ctrl.type === 'checkbox') ctrl.checked = Boolean(nextVal);
             else if ('value' in ctrl) ctrl.value = nextVal;
           }
+          if (key === 'importMode') {
+            const legacyImport = doc.getElementById('rf-import-mode') as HTMLSelectElement | null;
+            if (legacyImport) legacyImport.value = nextVal === 'overwrite' ? 'overwrite' : 'merge';
+          }
         }
         updateSubordinateStates(doc);
       }, sym);
@@ -241,8 +245,21 @@ export function initPreferencesWindow(win: Window): void {
           zotero.Prefs.set(`extensions.researchflow.${key}`, val, true);
         }
         initPreferencesWindow(win);
+        const importStatusEl = doc.getElementById('rf-import-status');
+        if (importStatusEl) {
+          importStatusEl.textContent = '';
+          importStatusEl.classList.remove('rf-pref-error');
+        }
         const statusEl = doc.getElementById('rf-pref-status');
-        if (statusEl) statusEl.setAttribute('data-l10n-id', 'researchflow-pref-reset-done');
+        if (statusEl) {
+          statusEl.setAttribute('data-l10n-id', 'researchflow-pref-reset-done');
+          if ((doc as any).l10n?.translateElements) {
+            Promise.resolve((doc as any).l10n.translateElements([statusEl])).catch(() => {});
+          } else {
+            const loc = String(zotero?.locale || doc.documentElement?.lang || 'zh').toLowerCase();
+            statusEl.textContent = loc.startsWith('zh') ? '已恢复所有偏好为默认设置。' : 'All preferences have been reset to defaults.';
+          }
+        }
       }
     });
   }

@@ -244,6 +244,9 @@
     ]
   };
 
+  // src/config.ts
+  var DEFAULT_VERSION = "17.0.3";
+
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {
     const el = doc.getElementById("rf-import-status");
@@ -266,8 +269,15 @@
     btn.addEventListener("click", listener);
   }
   function isZhLocale(doc, getPrefValue2) {
-    const lang = String(getPrefValue2("language") || doc.documentElement?.lang || "zh").toLowerCase();
-    return lang.startsWith("zh");
+    const hasPrefTracker = typeof Services !== "undefined" && typeof Services?.prefs?.prefHasUserValue === "function";
+    if (!hasPrefTracker || Services.prefs.prefHasUserValue("extensions.researchflow.language")) {
+      const prefLang = String(getPrefValue2("language") || "").toLowerCase();
+      if (prefLang === "zh") return true;
+      if (prefLang === "en") return false;
+    }
+    const zotero = typeof Zotero !== "undefined" ? Zotero : null;
+    const hostLang = String(zotero?.locale || doc.documentElement?.lang || (typeof navigator !== "undefined" ? navigator.language : "") || "").toLowerCase();
+    return !hostLang || hostLang.startsWith("zh");
   }
   function bindPreferenceActions(doc, win, getPrefValue2, setPrefValue2, scope) {
     const zotero = typeof Zotero !== "undefined" ? Zotero : win.Zotero;
@@ -345,7 +355,7 @@
       if (typeof host?.exportDiagnosticsFile !== "function") return;
       const report = {
         app: "Zotero PaperFlow",
-        version: host?.version || "",
+        version: host?.version || DEFAULT_VERSION,
         exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
         dataFilePath: typeof host?.getDataFilePath === "function" ? host.getDataFilePath() : null,
         preferences: {
@@ -753,6 +763,10 @@
               if (ctrl.type === "checkbox") ctrl.checked = Boolean(nextVal);
               else if ("value" in ctrl) ctrl.value = nextVal;
             }
+            if (key === "importMode") {
+              const legacyImport = doc.getElementById("rf-import-mode");
+              if (legacyImport) legacyImport.value = nextVal === "overwrite" ? "overwrite" : "merge";
+            }
           }
           updateSubordinateStates(doc);
         }, sym);
@@ -780,8 +794,22 @@
             zotero.Prefs.set(`extensions.researchflow.${key}`, val, true);
           }
           initPreferencesWindow(win);
+          const importStatusEl = doc.getElementById("rf-import-status");
+          if (importStatusEl) {
+            importStatusEl.textContent = "";
+            importStatusEl.classList.remove("rf-pref-error");
+          }
           const statusEl = doc.getElementById("rf-pref-status");
-          if (statusEl) statusEl.setAttribute("data-l10n-id", "researchflow-pref-reset-done");
+          if (statusEl) {
+            statusEl.setAttribute("data-l10n-id", "researchflow-pref-reset-done");
+            if (doc.l10n?.translateElements) {
+              Promise.resolve(doc.l10n.translateElements([statusEl])).catch(() => {
+              });
+            } else {
+              const loc = String(zotero?.locale || doc.documentElement?.lang || "zh").toLowerCase();
+              statusEl.textContent = loc.startsWith("zh") ? "已恢复所有偏好为默认设置。" : "All preferences have been reset to defaults.";
+            }
+          }
         }
       });
     }

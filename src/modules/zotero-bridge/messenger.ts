@@ -28,11 +28,13 @@ export const bridgeMessengerMethods = {
           this.isZotero = true;
           return;
         }
-        if (window.location?.protocol === 'chrome:' && window.location.hostname === 'researchflow'
-          && (typeof Cc !== 'undefined' || typeof Components !== 'undefined')) {
+        const g = typeof globalThis !== 'undefined' ? (globalThis as any) : {};
+        const comp = typeof Components !== 'undefined' ? (Components as any) : g.Components;
+        const cc = typeof Cc !== 'undefined' ? Cc : (g.Cc || comp?.['classes']);
+        const ci = typeof Ci !== 'undefined' ? Ci : (g.Ci || comp?.['interfaces']);
+        if (window.location?.protocol === 'chrome:' && window.location.hostname === 'researchflow' && cc && ci) {
           try {
-            const host = (typeof Cc !== 'undefined' ? Cc['@zotero.org/Zotero;1'] : (Components as any)?.classes?.['@zotero.org/Zotero;1'])
-              .getService(typeof Ci !== 'undefined' ? Ci.nsISupports : (Components as any)?.interfaces?.nsISupports).wrappedJSObject;
+            const host = cc['@zotero.org/Zotero;1'].getService(ci.nsISupports).wrappedJSObject;
             if (host?.ResearchFlow) {
               window.Zotero = host;
               this.isZotero = true;
@@ -72,7 +74,16 @@ export const bridgeMessengerMethods = {
           window.storage.cache = data.data;
         }
         if (data.pending) {
-          this.handleHostNavigation(data.pending);
+          let isDuplicate = false;
+          try {
+            isDuplicate = Boolean(this._consumedInitialNav && this._consumedInitialNav === JSON.stringify(data.pending));
+          } catch (_) {}
+          this._consumedInitialNav = null;
+          if (!isDuplicate) {
+            this.handleHostNavigation(data.pending);
+          }
+        } else {
+          this._consumedInitialNav = null;
         }
       }
 

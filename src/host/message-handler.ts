@@ -53,6 +53,7 @@ export function createHostMessageHandler(host: any, window: any) {
       }
       if (data.type === 'RESEARCHFLOW_READY') {
         const isTabFrame = Boolean(iframe?.contentWindow && sourceWin === iframe.contentWindow);
+        if (isTabFrame && iframe) iframe._researchflowReady = true;
         host.loadDatabase().then((storedData: any) => {
           const pending = isTabFrame
             ? (iframe._researchflowPending || null)

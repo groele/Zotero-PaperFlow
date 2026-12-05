@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.2";
+  var DEFAULT_VERSION = "17.0.3";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -868,9 +868,12 @@
 
   // src/modules/item-pane.ts
   function isZhHostLocale(host) {
-    const prefLang = String(host?.getPref?.("language", "") || "").toLowerCase();
-    if (prefLang === "en") return false;
-    if (prefLang === "zh") return true;
+    const hasPrefTracker = typeof Services !== "undefined" && typeof Services?.prefs?.prefHasUserValue === "function";
+    if (!hasPrefTracker || Services.prefs.prefHasUserValue("extensions.researchflow.language")) {
+      const prefLang = String(host?.getPref?.("language", "") || "").toLowerCase();
+      if (prefLang === "en") return false;
+      if (prefLang === "zh") return true;
+    }
     const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
     return !loc || loc.startsWith("zh");
   }
@@ -885,8 +888,10 @@
     } catch (_) {
     }
     try {
-      const classes = typeof Cc !== "undefined" ? Cc : typeof Components !== "undefined" ? Components.classes : null;
-      const interfaces = typeof Ci !== "undefined" ? Ci : typeof Components !== "undefined" ? Components.interfaces : null;
+      const g = typeof globalThis !== "undefined" ? globalThis : {};
+      const comp = typeof Components !== "undefined" ? Components : g.Components;
+      const classes = typeof Cc !== "undefined" ? Cc : g.Cc || comp?.["classes"];
+      const interfaces = typeof Ci !== "undefined" ? Ci : g.Ci || comp?.["interfaces"];
       const clipboard = classes?.["@mozilla.org/widget/clipboardhelper;1"]?.getService(interfaces?.nsIClipboardHelper);
       if (clipboard) clipboard.copyString(text);
     } catch (_) {
@@ -1421,11 +1426,21 @@
     }
   };
 
-  // src/host/menus.ts
-  function isZhHostLocale2() {
-    const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
+  // src/host/locale.ts
+  function isZhHostLocale2(host) {
+    const hasPrefTracker = typeof Services !== "undefined" && typeof Services?.prefs?.prefHasUserValue === "function";
+    if (!hasPrefTracker || Services.prefs.prefHasUserValue("extensions.researchflow.language")) {
+      const prefLang = String(
+        host?.getPref?.("language", "") || (typeof Zotero !== "undefined" ? Zotero?.Prefs?.get?.("extensions.researchflow.language", true) : "") || ""
+      ).toLowerCase();
+      if (prefLang === "en") return false;
+      if (prefLang === "zh") return true;
+    }
+    const loc = String(typeof Zotero !== "undefined" && Zotero?.locale || "").toLowerCase();
     return !loc || loc.startsWith("zh");
   }
+
+  // src/host/menus.ts
   var hostMenuMethods = {
     registerMenus() {
       this.updateItemContextMenu();
@@ -1441,7 +1456,7 @@
       }
       const enableReader = Boolean(this.getPref("enableReaderIntegration", true));
       if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
-        const zh = isZhHostLocale2();
+        const zh = isZhHostLocale2(this);
         try {
           this._menuManagerReader = Zotero.MenuManager.registerMenu({
             menuID: "researchflow-reader-context",
@@ -1479,7 +1494,7 @@
       this.purgeStaleContextMenus();
       const showContextMenu = Boolean(this.getPref("showContextMenu", false));
       if (showContextMenu && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
-        const zh = isZhHostLocale2();
+        const zh = isZhHostLocale2(this);
         try {
           this._menuManagerItem = Zotero.MenuManager.registerMenu({
             menuID: "researchflow-itemmenu-actions",
@@ -1521,6 +1536,7 @@
     },
     purgeStaleContextMenus(targetWindow) {
       const staleMenuIds = [
+        "researchflow-tools-menu",
         "researchflow-tools-preferences",
         "researchflow-itemmenu-separator",
         "researchflow-itemmenu-create",
@@ -2136,13 +2152,6 @@
   };
 
   // src/host/file-pickers.ts
-  function isZhHostLocale3(host) {
-    const prefLang = String(host?.getPref?.("language", "") || "").toLowerCase();
-    if (prefLang === "en") return false;
-    if (prefLang === "zh") return true;
-    const loc = String(typeof Zotero !== "undefined" && Zotero.locale || "").toLowerCase();
-    return !loc || loc.startsWith("zh");
-  }
   var hostFilePickerMethods = {
     async saveShareImageFile(pngBytes, fileName, language = "en", window2 = null) {
       if (this._shareImageSavePending) return { success: false, error: "An image save is already in progress." };
@@ -2176,7 +2185,7 @@
       }
     },
     async exportDatabaseFile(window2 = null) {
-      const zh = isZhHostLocale3(this);
+      const zh = isZhHostLocale2(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
@@ -2204,7 +2213,7 @@
       return { success: false, cancelled: true };
     },
     async importDatabaseFile(mode = "merge", window2 = null) {
-      const zh = isZhHostLocale3(this);
+      const zh = isZhHostLocale2(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
@@ -2235,7 +2244,7 @@
       return { success: false, cancelled: true };
     },
     async exportDiagnosticsFile(report = null, window2 = null) {
-      const zh = isZhHostLocale3(this);
+      const zh = isZhHostLocale2(this);
       try {
         const { FilePicker } = ChromeUtils.importESModule("chrome://zotero/content/modules/filePicker.mjs");
         const fp = new FilePicker();
@@ -2316,6 +2325,7 @@
         }
         if (data.type === "RESEARCHFLOW_READY") {
           const isTabFrame = Boolean(iframe?.contentWindow && sourceWin === iframe.contentWindow);
+          if (isTabFrame && iframe) iframe._researchflowReady = true;
           host.loadDatabase().then((storedData) => {
             const pending = isTabFrame ? iframe._researchflowPending || null : sourceWin?._researchflowPending || null;
             replyResult({
@@ -2644,7 +2654,11 @@
         return;
       }
       this.purgeStaleContextMenus(window2);
-      if (injectedElements.has(window2) && (!doc.getElementById("menu_ToolsPopup") || doc.getElementById("researchflow-tools-menu"))) {
+      const winType = doc.documentElement?.getAttribute?.("windowtype");
+      const isMainBrowserWindow = Boolean(
+        winType === "navigator:browser" || doc.getElementById("zotero-item-toolbar") || doc.getElementById("zotero-items-toolbar") || doc.getElementById("zotero-tb") || window2.ZoteroPane
+      );
+      if (injectedElements.has(window2) && (!isMainBrowserWindow || doc.getElementById("researchflow-toolbar-button"))) {
         return;
       }
       windowScopes.get(window2)?.abort("re-inject");
@@ -2652,24 +2666,6 @@
       windowScopes.set(window2, winScope);
       const windowElements = [];
       this.ensureLocalization(doc);
-      const isMainBrowserWindow = Boolean(
-        doc.getElementById("menu_ToolsPopup") || doc.getElementById("zotero-item-toolbar") || doc.getElementById("zotero-items-toolbar") || doc.getElementById("zotero-tb") || window2.ZoteroPane
-      );
-      const toolsPopup = doc.getElementById("menu_ToolsPopup");
-      if (toolsPopup && !doc.getElementById("researchflow-tools-menu")) {
-        const toolsItem = this.createXULElement(doc, "menuitem");
-        toolsItem.id = "researchflow-tools-menu";
-        const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith("zh");
-        toolsItem.setAttribute("data-l10n-id", "researchflow-menu-open");
-        toolsItem.setAttribute("label", zh ? "Zotero PaperFlow 工作台" : "Zotero PaperFlow Workspace");
-        toolsItem.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
-        toolsItem.setAttribute("class", "menuitem-iconic");
-        winScope.on(toolsItem, "command", () => {
-          this.triggerResearchFlowOpen(window2);
-        });
-        toolsPopup.appendChild(toolsItem);
-        windowElements.push(toolsItem);
-      }
       if (isMainBrowserWindow) {
         try {
           if (!doc.getElementById("researchflow-tab-style")) {
@@ -2715,7 +2711,6 @@
             margin: 0 auto !important;
           }
 
-          menuitem#researchflow-tools-menu .menu-iconic-icon,
           menuitem#researchflow-itemmenu-create .menu-iconic-icon,
           menuitem#researchflow-itemmenu-link .menu-iconic-icon,
           menuitem#researchflow-collectionmenu-create .menu-iconic-icon {
@@ -2812,7 +2807,7 @@
         btn.id = "researchflow-toolbar-button";
         btn.setAttribute("data-l10n-id", "researchflow-toolbar-tooltip");
         btn.setAttribute("data-l10n-attrs", "tooltiptext,aria-label");
-        const zh = !Zotero?.locale || String(Zotero.locale).toLowerCase().startsWith("zh");
+        const zh = isZhHostLocale2(this);
         btn.setAttribute("tooltiptext", zh ? "打开 Zotero PaperFlow 工作台 (Ctrl+Alt+R)" : "Open Zotero PaperFlow Workspace (Ctrl+Alt+R)");
         btn.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
         btn.setAttribute("class", "zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional");
@@ -3053,7 +3048,12 @@
     createManuscriptFromSelection(window2) {
       const items = this.getSelectedRegularItems(window2);
       if (!items || items.length === 0) {
-        this.showToast("未选择文献", "请在 Zotero 文献库中先选中一篇论文条目。", "warning");
+        const zh = isZhHostLocale2(this);
+        this.showToast(
+          zh ? "未选择文献" : "No Item Selected",
+          zh ? "请在 Zotero 文献库中先选中一篇论文条目。" : "Please select an item in your Zotero library first.",
+          "warning"
+        );
         return;
       }
       const serialized = serializeLiteratureItem(items[0]);
@@ -3065,7 +3065,12 @@
     linkSelectionToManuscript(window2) {
       const items = this.getSelectedRegularItems(window2);
       if (!items || items.length === 0) {
-        this.showToast("未选择文献", "请在 Zotero 文献库中先选中一篇论文条目。", "warning");
+        const zh = isZhHostLocale2(this);
+        this.showToast(
+          zh ? "未选择文献" : "No Item Selected",
+          zh ? "请在 Zotero 文献库中先选中一篇论文条目。" : "Please select an item in your Zotero library first.",
+          "warning"
+        );
         return;
       }
       const serialized = serializeLiteratureItem(items[0]);
@@ -3215,9 +3220,13 @@
               try {
                 if (iframe.contentWindow) {
                   iframe.contentWindow.Zotero = Zotero;
-                  iframe.contentWindow._researchflowPending = options;
-                  if (iframe.contentWindow.postMessage) {
-                    iframe.contentWindow.postMessage({ type: "RESEARCHFLOW_NAVIGATE", options }, "*");
+                  if (!iframe._researchflowReady && iframe._researchflowPending) {
+                    const pendingOptions = iframe._researchflowPending;
+                    iframe._researchflowPending = null;
+                    iframe.contentWindow._researchflowPending = pendingOptions;
+                    if (iframe.contentWindow.postMessage) {
+                      iframe.contentWindow.postMessage({ type: "RESEARCHFLOW_NAVIGATE", options: pendingOptions }, "*");
+                    }
                   }
                 }
               } catch (_) {

@@ -4,6 +4,7 @@
 import { CHROME_ROOT } from '../config.js';
 import { createLifecycleScope } from '../modules/ui-utils/lifecycle.js';
 import { windowScopes } from './window-lifecycle.js';
+import { isZhHostLocale } from './locale.js';
 import {
   getLiteratureItem,
   serializeLiteratureItem
@@ -94,7 +95,12 @@ export const hostNavigationMethods = {
   createManuscriptFromSelection(this: any, window: any) {
     const items = this.getSelectedRegularItems(window);
     if (!items || items.length === 0) {
-      this.showToast('未选择文献', '请在 Zotero 文献库中先选中一篇论文条目。', 'warning');
+      const zh = isZhHostLocale(this);
+      this.showToast(
+        zh ? '未选择文献' : 'No Item Selected',
+        zh ? '请在 Zotero 文献库中先选中一篇论文条目。' : 'Please select an item in your Zotero library first.',
+        'warning'
+      );
       return;
     }
     const serialized = serializeLiteratureItem(items[0]);
@@ -107,7 +113,12 @@ export const hostNavigationMethods = {
   linkSelectionToManuscript(this: any, window: any) {
     const items = this.getSelectedRegularItems(window);
     if (!items || items.length === 0) {
-      this.showToast('未选择文献', '请在 Zotero 文献库中先选中一篇论文条目。', 'warning');
+      const zh = isZhHostLocale(this);
+      this.showToast(
+        zh ? '未选择文献' : 'No Item Selected',
+        zh ? '请在 Zotero 文献库中先选中一篇论文条目。' : 'Please select an item in your Zotero library first.',
+        'warning'
+      );
       return;
     }
     const serialized = serializeLiteratureItem(items[0]);
@@ -286,9 +297,13 @@ export const hostNavigationMethods = {
             try {
               if (iframe.contentWindow) {
                 iframe.contentWindow.Zotero = Zotero;
-                iframe.contentWindow._researchflowPending = options;
-                if (iframe.contentWindow.postMessage) {
-                  iframe.contentWindow.postMessage({ type: 'RESEARCHFLOW_NAVIGATE', options }, '*');
+                if (!iframe._researchflowReady && iframe._researchflowPending) {
+                  const pendingOptions = iframe._researchflowPending;
+                  iframe._researchflowPending = null;
+                  iframe.contentWindow._researchflowPending = pendingOptions;
+                  if (iframe.contentWindow.postMessage) {
+                    iframe.contentWindow.postMessage({ type: 'RESEARCHFLOW_NAVIGATE', options: pendingOptions }, '*');
+                  }
                 }
               }
             } catch (_) {}

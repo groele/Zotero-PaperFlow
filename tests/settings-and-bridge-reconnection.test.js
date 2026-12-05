@@ -77,6 +77,8 @@ test('host message handler isolates tab vs standalone pending state and blocks u
   const tabReplies = [];
   const standaloneReplies = [];
   const listeners = {};
+  let toolsPopupAppended = 0;
+  let staleToolsMenuRemoved = false;
   const tabFrameWin = { postMessage: (msg) => tabReplies.push(msg) };
   const standaloneWin = { _researchflowPending: { view: 'view-settings' }, postMessage: (msg) => standaloneReplies.push(msg) };
   const mockDoc = {
@@ -84,7 +86,13 @@ test('host message handler isolates tab vs standalone pending state and blocks u
       if (id === 'researchflow-tab-iframe') {
         return { contentWindow: tabFrameWin, _researchflowPending: { view: 'view-manuscripts' } };
       }
-      if (id === 'menu_ToolsPopup') return { appendChild() {} };
+      if (id === 'researchflow-tools-menu') {
+        return { remove: () => { staleToolsMenuRemoved = true; } };
+      }
+      if (id === 'zotero-item-toolbar') {
+        return { children: [], querySelector: () => null, insertBefore() {}, appendChild() {} };
+      }
+      if (id === 'menu_ToolsPopup') return { appendChild: () => { toolsPopupAppended++; } };
       return null;
     },
     querySelector: () => null,
@@ -120,6 +128,8 @@ test('host message handler isolates tab vs standalone pending state and blocks u
   });
   vm.runInContext(indexSource, context);
   context.Zotero.ResearchFlow.addToWindow(mockWin);
+  assert.equal(toolsPopupAppended, 0);
+  assert.equal(staleToolsMenuRemoved, true);
 
   listeners.message({ data: { type: 'RESEARCHFLOW_READY' }, source: standaloneWin });
   await new Promise((r) => setTimeout(r, 10));

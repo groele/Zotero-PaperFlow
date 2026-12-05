@@ -32,12 +32,21 @@ export function normalizeThemePreference(value: any): string {
   return opts.has(normalized) ? normalized : 'system';
 }
 
+declare var Services: any;
+
 export function resolvePreferredLanguage(): string {
   if (typeof db !== 'undefined' && (db?.settings?.profile?.language === 'zh' || db?.settings?.profile?.language === 'en')) {
     return db.settings.profile.language;
   }
   try {
     const zotero = (typeof Zotero !== 'undefined' ? Zotero : null) || (typeof window !== 'undefined' ? ((window as any).Zotero || (window.parent as any)?.Zotero) : null);
+    const hasExplicitPref = typeof Services !== 'undefined' && typeof Services?.prefs?.prefHasUserValue === 'function'
+      ? Boolean(Services.prefs.prefHasUserValue('extensions.researchflow.language'))
+      : false;
+    if (hasExplicitPref) {
+      const prefVal = zotero?.ResearchFlow?.getPref?.('language', '') || zotero?.Prefs?.get?.('extensions.researchflow.language', true);
+      if (prefVal === 'zh' || prefVal === 'en') return prefVal;
+    }
     if (zotero?.locale && String(zotero.locale).toLowerCase().startsWith('zh')) return 'zh';
     if (typeof navigator !== 'undefined' && navigator.language && navigator.language.toLowerCase().startsWith('zh')) return 'zh';
   } catch (_) {}

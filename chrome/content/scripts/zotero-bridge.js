@@ -74,9 +74,13 @@
             this.isZotero = true;
             return;
           }
-          if (window.location?.protocol === "chrome:" && window.location.hostname === "researchflow" && (typeof Cc !== "undefined" || typeof Components !== "undefined")) {
+          const g = typeof globalThis !== "undefined" ? globalThis : {};
+          const comp = typeof Components !== "undefined" ? Components : g.Components;
+          const cc = typeof Cc !== "undefined" ? Cc : g.Cc || comp?.["classes"];
+          const ci = typeof Ci !== "undefined" ? Ci : g.Ci || comp?.["interfaces"];
+          if (window.location?.protocol === "chrome:" && window.location.hostname === "researchflow" && cc && ci) {
             try {
-              const host = (typeof Cc !== "undefined" ? Cc["@zotero.org/Zotero;1"] : Components?.classes?.["@zotero.org/Zotero;1"]).getService(typeof Ci !== "undefined" ? Ci.nsISupports : Components?.interfaces?.nsISupports).wrappedJSObject;
+              const host = cc["@zotero.org/Zotero;1"].getService(ci.nsISupports).wrappedJSObject;
               if (host?.ResearchFlow) {
                 window.Zotero = host;
                 this.isZotero = true;
@@ -115,7 +119,17 @@
             window.storage.cache = data.data;
           }
           if (data.pending) {
-            this.handleHostNavigation(data.pending);
+            let isDuplicate = false;
+            try {
+              isDuplicate = Boolean(this._consumedInitialNav && this._consumedInitialNav === JSON.stringify(data.pending));
+            } catch (_) {
+            }
+            this._consumedInitialNav = null;
+            if (!isDuplicate) {
+              this.handleHostNavigation(data.pending);
+            }
+          } else {
+            this._consumedInitialNav = null;
           }
         }
         if (data.type === "RESEARCHFLOW_NAVIGATE") {
@@ -512,6 +526,14 @@
 
   // src/modules/zotero-bridge/navigation-handler.ts
   var pendingNavigationScope = null;
+  function isZhNavigationLocale() {
+    const g = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : {};
+    const lang = g?.currentLanguage || g?.db?.settings?.profile?.language;
+    if (lang === "zh") return true;
+    if (lang === "en") return false;
+    const loc = String(g?.Zotero?.locale || g?.parent?.Zotero?.locale || (typeof navigator !== "undefined" ? navigator.language : "") || "").toLowerCase();
+    return !loc || loc.startsWith("zh");
+  }
   function handleHostNavigation(options) {
     if (!options || typeof options !== "object" || typeof window === "undefined") return;
     if (!window._researchflowWorkspaceReady) {
@@ -557,7 +579,9 @@
             status: "idea"
           });
           if (typeof window.showGlobalToast === "function") {
-            window.showGlobalToast(`已从 Zotero 文献《${(item.title || "").slice(0, 18)}…》导入元数据`, "success");
+            const titleSlice = (item.title || "").slice(0, 18);
+            const msg = isZhNavigationLocale() ? `已从 Zotero 文献《${titleSlice}…》导入元数据` : `Imported metadata from "${titleSlice}..."`;
+            window.showGlobalToast(msg, "success");
           }
         }
       }, 200);
@@ -575,12 +599,16 @@
       if (kanbanBtn) kanbanBtn.click();
       navScope.setTimeout(() => {
         if (typeof window.openManuscriptModal === "function") {
-          const excerptText = options.excerpt ? `【PDF 第 ${options.page || 1} 页原文摘录】
+          const zh = isZhNavigationLocale();
+          const excerptText = options.excerpt ? zh ? `【PDF 第 ${options.page || 1} 页原文摘录】
 ${options.excerpt}
 
-[📖 在 Zotero 阅读器中查看原文](${options.pdfLink || ""})` : options.item?.abstract || "";
+[📖 在 Zotero 阅读器中查看原文](${options.pdfLink || ""})` : `[PDF Page ${options.page || 1} Excerpt]
+${options.excerpt}
+
+[📖 Open in Zotero Reader](${options.pdfLink || ""})` : options.item?.abstract || "";
           window.openManuscriptModal(null, {
-            title: options.item?.title ? `研读笔记：${options.item.title}` : "PDF 摘录笔记",
+            title: options.item?.title ? zh ? `研读笔记：${options.item.title}` : `Reading Note: ${options.item.title}` : zh ? "PDF 摘录笔记" : "PDF Excerpt Note",
             publication: options.item?.publication || "",
             abstract: excerptText,
             authors: options.item?.authors || "",
@@ -596,7 +624,10 @@ ${options.excerpt}
             status: "idea"
           });
           if (typeof window.showGlobalToast === "function") {
-            window.showGlobalToast(`已从 PDF 第 ${options.page || 1} 页载入摘录内容与文献关联`, "success");
+            window.showGlobalToast(
+              zh ? `已从 PDF 第 ${options.page || 1} 页载入摘录内容与文献关联` : `Loaded excerpt from PDF page ${options.page || 1}`,
+              "success"
+            );
           }
         }
       }, 200);
@@ -605,14 +636,17 @@ ${options.excerpt}
       if (kanbanBtn) kanbanBtn.click();
       navScope.setTimeout(() => {
         if (typeof window.openManuscriptModal === "function") {
+          const zh = isZhNavigationLocale();
           const colItems = options.items || [];
           const summary = colItems.slice(0, 5).map((it, idx) => `${idx + 1}. ${it.title} (${it.authors || ""} ${it.year || ""})`.trim()).join("\n");
+          const colName = options.collectionName || (zh ? "文献分类" : "Collection");
           window.openManuscriptModal(null, {
-            title: `${options.collectionName || "文献分类"} 论文写作管线`,
+            title: zh ? `${colName} 论文写作管线` : `${colName} Manuscript Pipeline`,
             publication: "",
-            abstract: `基于 Zotero 分类【${options.collectionName || "文献分类"}】创建。
+            abstract: zh ? `基于 Zotero 分类【${colName}】创建。
 共包含文献 ${colItems.length} 篇：
-${summary}${colItems.length > 5 ? "\n…" : ""}`,
+${summary}${colItems.length > 5 ? "\n…" : ""}` : `Created from Zotero collection "${colName}" (${colItems.length} item(s)):
+${summary}${colItems.length > 5 ? "\n..." : ""}`,
             authors: "",
             doi: "",
             zoteroItemKey: colItems[0]?.key || "",
@@ -621,7 +655,10 @@ ${summary}${colItems.length > 5 ? "\n…" : ""}`,
             status: "idea"
           });
           if (typeof window.showGlobalToast === "function") {
-            window.showGlobalToast(`已基于分类【${options.collectionName || ""}】初始化论文稿件管线`, "success");
+            window.showGlobalToast(
+              zh ? `已基于分类【${options.collectionName || ""}】初始化论文稿件管线` : `Initialized manuscript pipeline for "${colName}"`,
+              "success"
+            );
           }
         }
       }, 200);
@@ -944,6 +981,7 @@ ${summary}${colItems.length > 5 ? "\n…" : ""}`,
     _pendingRequestId: 0,
     _requestCallbacks: /* @__PURE__ */ new Map(),
     _pendingNavigation: null,
+    _consumedInitialNav: null,
     _directPrefObserverSymbol: null,
     _lifecycleScope: null,
     destroy() {
@@ -983,7 +1021,15 @@ ${summary}${colItems.length > 5 ? "\n…" : ""}`,
       if (typeof window !== "undefined") {
         const initialOptions = window.arguments?.[0]?.options || window._researchflowPending;
         if (initialOptions) {
+          window._researchflowPending = null;
+          try {
+            this._consumedInitialNav = JSON.stringify(initialOptions);
+          } catch (_) {
+            this._consumedInitialNav = null;
+          }
           this.handleHostNavigation(initialOptions);
+        } else {
+          this._consumedInitialNav = null;
         }
       }
     },
