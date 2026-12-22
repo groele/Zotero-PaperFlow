@@ -24,11 +24,15 @@ export const hostMenuMethods = {
     const enableReader = Boolean(this.getPref('enableReaderIntegration', true));
     if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === 'function') {
       const zh = isZhHostLocale(this);
+      const isZotero11OrLater =
+        (typeof Zotero !== 'undefined' && Number(Zotero.platformMajorVersion) >= 153) ||
+        Number.parseInt(String((typeof Zotero !== 'undefined' && Zotero.version) || '0'), 10) >= 11;
       try {
         this._menuManagerReader = Zotero.MenuManager.registerMenu({
           menuID: 'researchflow-reader-context',
           pluginID: ADDON_ID,
-          target: 'reader/menubar/edit',
+          target: isZotero11OrLater ? 'main/menubar/edit' : 'reader/menubar/edit',
+          ...(isZotero11OrLater ? { enableForTabTypes: ['reader'] } : {}),
           menus: [
             {
               menuType: 'menuitem',
@@ -39,7 +43,11 @@ export const hostMenuMethods = {
               onCommand: (event: any) => {
                 if (this._disposed) return;
                 try {
-                  this.createRecordFromReader((event?.target as HTMLElement)?.ownerDocument?.defaultView || null);
+                  const targetWin =
+                    (event?.target as HTMLElement)?.ownerDocument?.defaultView ||
+                    Zotero.getMainWindow?.() ||
+                    null;
+                  this.createRecordFromReader(targetWin);
                 } catch (err) {
                   Zotero.logError?.('[PaperFlow] Reader context error: ' + err);
                 }

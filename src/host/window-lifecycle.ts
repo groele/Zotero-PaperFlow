@@ -55,7 +55,16 @@ export const hostWindowLifecycleMethods = {
     const windows = (winEnum && winEnum.hasMoreElements()) ? winEnum : Services.wm?.getEnumerator?.('navigator:browser');
     while (windows && windows.hasMoreElements()) {
       const win = windows.getNext();
-      this.addToWindow(win);
+      if (win?.document?.readyState === 'complete') {
+        this.addToWindow(win);
+      } else if (win?.addEventListener) {
+        const onLoad = () => {
+          win.removeEventListener('load', onLoad, false);
+          if (!this._disposed && !win.closed) this.addToWindow(win);
+        };
+        win.addEventListener('load', onLoad, { once: true });
+        this.addToWindow(win);
+      }
     }
 
     // Register Zotero Preference Pane
@@ -184,7 +193,7 @@ export const hostWindowLifecycleMethods = {
     if (isMainBrowserWindow) {
       try {
         if (!doc.getElementById('researchflow-tab-style')) {
-          const style = doc.createElement('style');
+          const style = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style');
           style.id = 'researchflow-tab-style';
           style.textContent = `
           tab[type="researchflow"] .tab-icon,
@@ -197,7 +206,8 @@ export const hostWindowLifecycleMethods = {
           }
 
           #researchflow-toolbar-button,
-          toolbarbutton#researchflow-toolbar-button {
+          toolbarbutton#researchflow-toolbar-button,
+          toolbarbutton.researchflow-toolbar-button {
             width: 28px !important;
             height: 28px !important;
             min-width: 28px !important;
@@ -214,7 +224,10 @@ export const hostWindowLifecycleMethods = {
 
           #researchflow-toolbar-button .toolbarbutton-icon,
           #researchflow-toolbar-button image,
-          #researchflow-toolbar-button img {
+          #researchflow-toolbar-button img,
+          .researchflow-toolbar-button .toolbarbutton-icon,
+          .researchflow-toolbar-button image,
+          .researchflow-toolbar-button img {
             width: 20px !important;
             height: 20px !important;
             min-width: 20px !important;
@@ -265,11 +278,24 @@ export const hostWindowLifecycleMethods = {
       const handleHostMessage = createHostMessageHandler(this, window);
       winScope.on(window, 'message', handleHostMessage);
 
-      // 5. Toolbar Button Injection
+      // 5. Toolbar Button Injection & TabSelect sync for Zotero 11 multi-tab library views
       this.ensureToolbarButton(window, windowElements, 0, winScope);
+      winScope.on(window, 'TabSelect', () => {
+        if (!this._disposed && !winScope.aborted) {
+          this.ensureToolbarButton(window, windowElements, 0, winScope);
+        }
+      });
     }
 
     injectedElements.set(window, windowElements);
+  },
+
+  onMainWindowLoad(this: any, window: any) {
+    if (!this._disposed && window) this.addToWindow(window);
+  },
+
+  onMainWindowUnload(this: any, window: any) {
+    if (window) this.removeFromWindow(window);
   },
 
   removeFromWindow(this: any, window: any) {

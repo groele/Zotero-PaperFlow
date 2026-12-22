@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.3";
+  var DEFAULT_VERSION = "17.0.4";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -1457,11 +1457,13 @@
       const enableReader = Boolean(this.getPref("enableReaderIntegration", true));
       if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
         const zh = isZhHostLocale2(this);
+        const isZotero11OrLater = typeof Zotero !== "undefined" && Number(Zotero.platformMajorVersion) >= 153 || Number.parseInt(String(typeof Zotero !== "undefined" && Zotero.version || "0"), 10) >= 11;
         try {
           this._menuManagerReader = Zotero.MenuManager.registerMenu({
             menuID: "researchflow-reader-context",
             pluginID: ADDON_ID,
-            target: "reader/menubar/edit",
+            target: isZotero11OrLater ? "main/menubar/edit" : "reader/menubar/edit",
+            ...isZotero11OrLater ? { enableForTabTypes: ["reader"] } : {},
             menus: [
               {
                 menuType: "menuitem",
@@ -1470,7 +1472,8 @@
                 onCommand: (event) => {
                   if (this._disposed) return;
                   try {
-                    this.createRecordFromReader(event?.target?.ownerDocument?.defaultView || null);
+                    const targetWin = event?.target?.ownerDocument?.defaultView || Zotero.getMainWindow?.() || null;
+                    this.createRecordFromReader(targetWin);
                   } catch (err) {
                     Zotero.logError?.("[PaperFlow] Reader context error: " + err);
                   }
@@ -1895,10 +1898,14 @@
     },
     databaseError(key, args = {}) {
       if (!this._databaseL10n) {
-        const { Localization } = Zotero.getMainWindow();
-        this._databaseL10n = new Localization(["researchflow.ftl"], true);
+        const win = Zotero.getMainWindow?.() || (typeof Services !== "undefined" ? Services.wm?.getMostRecentWindow?.("navigator:browser") : null);
+        const LocalizationCtor = win?.Localization || (typeof Localization !== "undefined" ? Localization : null);
+        if (LocalizationCtor) {
+          this._databaseL10n = new LocalizationCtor(["researchflow.ftl"], true);
+        }
       }
-      return new Error(this._databaseL10n.formatValueSync(`researchflow-database-${key}`, args));
+      const msg = this._databaseL10n?.formatValueSync?.(`researchflow-database-${key}`, args);
+      return new Error(msg || `PaperFlow database error: ${key}`);
     },
     validateDatabase(data) {
       const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -2567,7 +2574,16 @@
       const windows = winEnum && winEnum.hasMoreElements() ? winEnum : Services.wm?.getEnumerator?.("navigator:browser");
       while (windows && windows.hasMoreElements()) {
         const win = windows.getNext();
-        this.addToWindow(win);
+        if (win?.document?.readyState === "complete") {
+          this.addToWindow(win);
+        } else if (win?.addEventListener) {
+          const onLoad = () => {
+            win.removeEventListener("load", onLoad, false);
+            if (!this._disposed && !win.closed) this.addToWindow(win);
+          };
+          win.addEventListener("load", onLoad, { once: true });
+          this.addToWindow(win);
+        }
       }
       if (Zotero.PreferencePanes && typeof Zotero.PreferencePanes.register === "function") {
         try {
@@ -2669,7 +2685,7 @@
       if (isMainBrowserWindow) {
         try {
           if (!doc.getElementById("researchflow-tab-style")) {
-            const style = doc.createElement("style");
+            const style = doc.createElementNS("http://www.w3.org/1999/xhtml", "style");
             style.id = "researchflow-tab-style";
             style.textContent = `
           tab[type="researchflow"] .tab-icon,
@@ -2682,7 +2698,8 @@
           }
 
           #researchflow-toolbar-button,
-          toolbarbutton#researchflow-toolbar-button {
+          toolbarbutton#researchflow-toolbar-button,
+          toolbarbutton.researchflow-toolbar-button {
             width: 28px !important;
             height: 28px !important;
             min-width: 28px !important;
@@ -2699,7 +2716,10 @@
 
           #researchflow-toolbar-button .toolbarbutton-icon,
           #researchflow-toolbar-button image,
-          #researchflow-toolbar-button img {
+          #researchflow-toolbar-button img,
+          .researchflow-toolbar-button .toolbarbutton-icon,
+          .researchflow-toolbar-button image,
+          .researchflow-toolbar-button img {
             width: 20px !important;
             height: 20px !important;
             min-width: 20px !important;
@@ -2747,8 +2767,19 @@
         const handleHostMessage = createHostMessageHandler(this, window2);
         winScope.on(window2, "message", handleHostMessage);
         this.ensureToolbarButton(window2, windowElements, 0, winScope);
+        winScope.on(window2, "TabSelect", () => {
+          if (!this._disposed && !winScope.aborted) {
+            this.ensureToolbarButton(window2, windowElements, 0, winScope);
+          }
+        });
       }
       injectedElements.set(window2, windowElements);
+    },
+    onMainWindowLoad(window2) {
+      if (!this._disposed && window2) this.addToWindow(window2);
+    },
+    onMainWindowUnload(window2) {
+      if (window2) this.removeFromWindow(window2);
     },
     removeFromWindow(window2) {
       if (!window2) return;
@@ -2776,13 +2807,17 @@
       const winScope = scope || windowScopes.get(window2);
       if (this._disposed || winScope?.aborted || !window2 || !window2.document) return;
       const doc = window2.document;
-      const toolbar = doc.getElementById("zotero-item-toolbar") || doc.getElementById("zotero-items-toolbar") || doc.getElementById("zotero-tb");
-      if (!toolbar) {
-        if (retryCount < 5) {
+      const queriedToolbars = Array.from(
+        doc.querySelectorAll?.("#zotero-items-toolbar, .zotero-items-toolbar") || []
+      );
+      const fallbackToolbar = doc.getElementById("zotero-items-toolbar") || doc.getElementById("zotero-item-toolbar") || doc.getElementById("zotero-tb") || doc.getElementById("zotero-toolbar") || doc.getElementById("zotero-pane")?.querySelector?.("toolbar");
+      const toolbars = queriedToolbars.length > 0 ? queriedToolbars : fallbackToolbar ? [fallbackToolbar] : [];
+      if (toolbars.length === 0) {
+        if (retryCount < 20) {
           const retryTimer = window2.setTimeout(() => {
             if (this._disposed || winScope?.aborted) return;
             this.ensureToolbarButton(window2, windowElements, retryCount + 1, winScope);
-          }, 500);
+          }, 300);
           if (winScope) {
             winScope.onAbort(() => window2.clearTimeout?.(retryTimer));
           } else if (windowElements) {
@@ -2791,105 +2826,111 @@
         }
         return;
       }
-      const isResearchFlowButton = (b) => b.id === "researchflow-toolbar-button" || (b.getAttribute("label") === "Zotero PaperFlow" || b.getAttribute("label") === "ResearchFlow") && String(b.getAttribute("image") || "").includes("researchflow.svg");
-      const existing = Array.from(doc.querySelectorAll("toolbarbutton")).filter(isResearchFlowButton);
-      let btn = existing[0] || null;
-      if (existing.length > 1) {
-        for (let i = 1; i < existing.length; i++) {
+      const isResearchFlowButton = (b) => b.id === "researchflow-toolbar-button" || b.getAttribute?.("data-researchflow-toolbar-btn") === "true" || b.classList?.contains("researchflow-toolbar-button") || (b.getAttribute("label") === "Zotero PaperFlow" || b.getAttribute("label") === "ResearchFlow") && String(b.getAttribute("image") || "").includes("researchflow.svg");
+      for (const toolbar of toolbars) {
+        const existing = Array.from(toolbar.querySelectorAll?.("toolbarbutton") || toolbar.children || []).filter(isResearchFlowButton);
+        let btn = existing[0] || null;
+        if (existing.length > 1) {
+          for (let i = 1; i < existing.length; i++) {
+            try {
+              existing[i].remove();
+            } catch (_) {
+            }
+          }
+        }
+        if (!btn) {
+          btn = this.createXULElement(doc, "toolbarbutton");
+          if (!doc.getElementById("researchflow-toolbar-button")) {
+            btn.id = "researchflow-toolbar-button";
+          }
+          btn.setAttribute("data-researchflow-toolbar-btn", "true");
+          btn.setAttribute("data-l10n-id", "researchflow-toolbar-tooltip");
+          btn.setAttribute("data-l10n-attrs", "tooltiptext,aria-label");
+          const zh = isZhHostLocale2(this);
+          btn.setAttribute("tooltiptext", zh ? "打开 Zotero PaperFlow 工作台 (Ctrl+Alt+R)" : "Open Zotero PaperFlow Workspace (Ctrl+Alt+R)");
+          btn.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
+          btn.setAttribute("class", "zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional researchflow-toolbar-button");
+          btn.setAttribute(
+            "style",
+            "cursor: pointer; margin: 0 4px; width: 28px; height: 28px; min-width: 28px; max-width: 28px; max-height: 28px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;"
+          );
+          const onToolbarCommand = (e) => {
+            if (e) {
+              e.preventDefault?.();
+              e.stopPropagation?.();
+            }
+            this.triggerResearchFlowOpen(window2);
+          };
+          if (winScope) {
+            winScope.on(btn, "command", onToolbarCommand);
+          } else {
+            btn.addEventListener("command", onToolbarCommand);
+          }
+        }
+        btn.setAttribute("label", "");
+        btn.setAttribute("aria-label", "Zotero PaperFlow");
+        btn.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
+        const constrainIcon = () => {
+          if (this._disposed || winScope?.aborted) return;
           try {
-            existing[i].remove();
+            const img = btn?.querySelector(".toolbarbutton-icon") || btn?.querySelector("image") || btn?.querySelector("img");
+            if (img) {
+              img.style.width = "20px";
+              img.style.height = "20px";
+              img.style.maxWidth = "20px";
+              img.style.maxHeight = "20px";
+              img.setAttribute("width", "20");
+              img.setAttribute("height", "20");
+            }
           } catch (_) {
           }
-        }
-      }
-      if (!btn) {
-        btn = this.createXULElement(doc, "toolbarbutton");
-        btn.id = "researchflow-toolbar-button";
-        btn.setAttribute("data-l10n-id", "researchflow-toolbar-tooltip");
-        btn.setAttribute("data-l10n-attrs", "tooltiptext,aria-label");
-        const zh = isZhHostLocale2(this);
-        btn.setAttribute("tooltiptext", zh ? "打开 Zotero PaperFlow 工作台 (Ctrl+Alt+R)" : "Open Zotero PaperFlow Workspace (Ctrl+Alt+R)");
-        btn.setAttribute("image", `${CHROME_ROOT}icons/researchflow.svg`);
-        btn.setAttribute("class", "zotero-tb-button toolbarbutton-1 chromeclass-toolbar-additional");
-        btn.setAttribute(
-          "style",
-          "cursor: pointer; margin: 0 4px; width: 28px; height: 28px; min-width: 28px; max-width: 28px; max-height: 28px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden;"
-        );
-        const onToolbarCommand = (e) => {
-          if (e) {
-            e.preventDefault?.();
-            e.stopPropagation?.();
-          }
-          this.triggerResearchFlowOpen(window2);
         };
+        constrainIcon();
+        const t1 = window2.setTimeout(constrainIcon, 150);
+        const t2 = window2.setTimeout(constrainIcon, 800);
         if (winScope) {
-          winScope.on(btn, "command", onToolbarCommand);
-        } else {
-          btn.addEventListener("command", onToolbarCommand);
+          winScope.onAbort(() => {
+            window2.clearTimeout?.(t1);
+            window2.clearTimeout?.(t2);
+          });
+        } else if (windowElements) {
+          windowElements.push(
+            { remove: () => window2.clearTimeout?.(t1) },
+            { remove: () => window2.clearTimeout?.(t2) }
+          );
         }
-      }
-      btn.setAttribute("label", "");
-      btn.setAttribute("aria-label", "Zotero PaperFlow");
-      const constrainIcon = () => {
-        if (this._disposed || winScope?.aborted) return;
-        try {
-          const img = btn?.querySelector(".toolbarbutton-icon") || btn?.querySelector("image") || btn?.querySelector("img");
-          if (img) {
-            img.style.width = "20px";
-            img.style.height = "20px";
-            img.style.maxWidth = "20px";
-            img.style.maxHeight = "20px";
-            img.setAttribute("width", "20");
-            img.setAttribute("height", "20");
-          }
-        } catch (_) {
-        }
-      };
-      constrainIcon();
-      const t1 = window2.setTimeout(constrainIcon, 150);
-      const t2 = window2.setTimeout(constrainIcon, 800);
-      if (winScope) {
-        winScope.onAbort(() => {
-          window2.clearTimeout?.(t1);
-          window2.clearTimeout?.(t2);
+        const toolbarChildren = Array.from(toolbar.children || []);
+        const flexibleSpacerIndex = toolbarChildren.findIndex((child) => {
+          const tag = String(child.localName || child.tagName || "").toLowerCase();
+          return tag === "toolbarspring" || tag === "spacer" && Number(child.getAttribute("flex") || 0) > 0 || child.id === "zotero-tb-search" || child.id === "zotero-tb-search-textbox" || child.classList?.contains("zotero-search-box") || child.classList?.contains("search-box");
         });
-      } else if (windowElements) {
-        windowElements.push(
-          { remove: () => window2.clearTimeout?.(t1) },
-          { remove: () => window2.clearTimeout?.(t2) }
+        const leadingActionItems = flexibleSpacerIndex >= 0 ? toolbarChildren.slice(0, flexibleSpacerIndex) : toolbarChildren;
+        const toolbarButtons = leadingActionItems.filter(
+          (child) => String(child.localName || child.tagName || "").toLowerCase() === "toolbarbutton" && !isResearchFlowButton(child) && !child.hidden && child.getAttribute("hidden") !== "true" && child.getAttribute("collapsed") !== "true"
         );
-      }
-      const toolbarChildren = Array.from(toolbar.children || []);
-      const flexibleSpacerIndex = toolbarChildren.findIndex((child) => {
-        const tag = String(child.localName || child.tagName || "").toLowerCase();
-        return tag === "toolbarspring" || tag === "spacer" && Number(child.getAttribute("flex") || 0) > 0 || child.id === "zotero-tb-search" || child.id === "zotero-tb-search-textbox" || child.classList?.contains("zotero-search-box") || child.classList?.contains("search-box");
-      });
-      const leadingActionItems = flexibleSpacerIndex >= 0 ? toolbarChildren.slice(0, flexibleSpacerIndex) : toolbarChildren;
-      const toolbarButtons = leadingActionItems.filter(
-        (child) => String(child.localName || child.tagName || "").toLowerCase() === "toolbarbutton" && !isResearchFlowButton(child) && !child.hidden && child.getAttribute("hidden") !== "true" && child.getAttribute("collapsed") !== "true"
-      );
-      const anchor = toolbarButtons.reverse().find((child) => {
-        try {
-          const style = window2.getComputedStyle(child);
-          return style.display !== "none" && style.visibility !== "collapse";
-        } catch (_) {
-          return true;
-        }
-      }) || null;
-      if (anchor && anchor.parentNode === toolbar) {
-        if (anchor.nextSibling !== btn) {
-          anchor.parentNode.insertBefore(btn, anchor.nextSibling);
-        }
-      } else {
-        const searchBox = doc.getElementById("zotero-tb-search-textbox") || doc.getElementById("zotero-tb-search") || toolbar.querySelector("input") || (flexibleSpacerIndex >= 0 ? toolbarChildren[flexibleSpacerIndex] : null);
-        if (searchBox && searchBox.parentNode === toolbar) {
-          toolbar.insertBefore(btn, searchBox);
+        const anchor = toolbarButtons.reverse().find((child) => {
+          try {
+            const style = window2.getComputedStyle(child);
+            return style.display !== "none" && style.visibility !== "collapse";
+          } catch (_) {
+            return true;
+          }
+        }) || null;
+        if (anchor && anchor.parentNode === toolbar) {
+          if (anchor.nextSibling !== btn) {
+            anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+          }
         } else {
-          toolbar.appendChild(btn);
+          const searchBox = doc.getElementById("zotero-tb-search-textbox") || doc.getElementById("zotero-tb-search") || toolbar.querySelector("input") || (flexibleSpacerIndex >= 0 ? toolbarChildren[flexibleSpacerIndex] : null);
+          if (searchBox && searchBox.parentNode === toolbar) {
+            toolbar.insertBefore(btn, searchBox);
+          } else {
+            toolbar.appendChild(btn);
+          }
         }
-      }
-      if (windowElements && !windowElements.includes(btn)) {
-        windowElements.push(btn);
+        if (windowElements && !windowElements.includes(btn)) {
+          windowElements.push(btn);
+        }
       }
     },
     openStandaloneWindow(options = {}, targetWindow = null, windowType = "window") {
@@ -2981,7 +3022,8 @@
       return rawSelection.map(getLiteratureItem).filter(Boolean);
     },
     getCurrentActiveItem(window2) {
-      const tabs = window2?.Zotero_Tabs || (typeof window2.Zotero_Tabs !== "undefined" ? window2.Zotero_Tabs : null);
+      const win = window2 || Zotero.getMainWindow?.() || Services.wm?.getMostRecentWindow?.("navigator:browser");
+      const tabs = win?.Zotero_Tabs || (typeof win?.Zotero_Tabs !== "undefined" ? win.Zotero_Tabs : null);
       if (tabs && tabs.selectedTab && tabs.selectedTab.type === "reader") {
         const reader = Zotero.Reader?.getByTabID?.(tabs.selectedTab.id);
         const itemID = reader?.itemID || tabs.selectedTab.data?.itemID;
@@ -2990,7 +3032,7 @@
           return getLiteratureItem(item);
         }
       }
-      const selected = this.getSelectedRegularItems(window2);
+      const selected = this.getSelectedRegularItems(win);
       return selected[0] || null;
     },
     getZoteroCollections(libraryID = null) {

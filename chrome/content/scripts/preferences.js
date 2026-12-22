@@ -245,7 +245,7 @@
   };
 
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.3";
+  var DEFAULT_VERSION = "17.0.4";
 
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {

@@ -29,7 +29,8 @@ export const hostNavigationMethods = {
   },
 
   getCurrentActiveItem(this: any, window: any) {
-    const tabs = window?.Zotero_Tabs || (typeof (window as any).Zotero_Tabs !== 'undefined' ? (window as any).Zotero_Tabs : null);
+    const win = window || Zotero.getMainWindow?.() || Services.wm?.getMostRecentWindow?.('navigator:browser');
+    const tabs = win?.Zotero_Tabs || (typeof (win as any)?.Zotero_Tabs !== 'undefined' ? (win as any).Zotero_Tabs : null);
     if (tabs && tabs.selectedTab && tabs.selectedTab.type === 'reader') {
       const reader = Zotero.Reader?.getByTabID?.(tabs.selectedTab.id);
       const itemID = reader?.itemID || tabs.selectedTab.data?.itemID;
@@ -38,7 +39,7 @@ export const hostNavigationMethods = {
         return getLiteratureItem(item);
       }
     }
-    const selected = this.getSelectedRegularItems(window);
+    const selected = this.getSelectedRegularItems(win);
     return selected[0] || null;
   },
 

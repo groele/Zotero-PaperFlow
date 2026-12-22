@@ -5,6 +5,8 @@ import { CHROME_ROOT } from '../config.js';
 import { getLiteratureItem, serializeLiteratureItem } from '../modules/academic-citation.js';
 
 declare var Zotero: any;
+declare var Services: any;
+declare var Localization: any;
 declare var IOUtils: any;
 
 export const hostDatabaseStorageMethods = {
@@ -61,10 +63,14 @@ export const hostDatabaseStorageMethods = {
 
   databaseError(this: any, key: string, args: any = {}) {
     if (!this._databaseL10n) {
-      const { Localization } = Zotero.getMainWindow();
-      this._databaseL10n = new Localization(['researchflow.ftl'], true);
+      const win = Zotero.getMainWindow?.() || (typeof Services !== 'undefined' ? Services.wm?.getMostRecentWindow?.('navigator:browser') : null);
+      const LocalizationCtor = win?.Localization || (typeof Localization !== 'undefined' ? Localization : null);
+      if (LocalizationCtor) {
+        this._databaseL10n = new LocalizationCtor(['researchflow.ftl'], true);
+      }
     }
-    return new Error(this._databaseL10n.formatValueSync(`researchflow-database-${key}`, args));
+    const msg = this._databaseL10n?.formatValueSync?.(`researchflow-database-${key}`, args);
+    return new Error(msg || `PaperFlow database error: ${key}`);
   },
 
   validateDatabase(this: any, data: any) {

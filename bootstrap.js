@@ -150,7 +150,15 @@ async function startup({ id, version, resourceURI, rootURI }, reason) {
     };
     if (!ctx.IOUtils || !ctx.PathUtils) throw new Error('Zotero file APIs are unavailable');
 
-    Services.scriptloader.loadSubScript(`${rootURI}chrome/content/scripts/index.js`, ctx);
+    const scriptURL = `${rootURI}chrome/content/scripts/index.js`;
+    if (typeof Services.scriptloader.loadSubScriptWithOptions === 'function') {
+      Services.scriptloader.loadSubScriptWithOptions(scriptURL, {
+        target: ctx,
+        allowUnsafeURL: true,
+      });
+    } else {
+      Services.scriptloader.loadSubScript(scriptURL, ctx);
+    }
   } catch (error) {
     Zotero?.logError?.('Failed to startup Zotero PaperFlow addon: ' + error);
     if (generation === startupGeneration && chromeHandle) {
