@@ -239,14 +239,6 @@ export const hostWindowLifecycleMethods = {
             margin: 0 auto !important;
           }
 
-          menuitem#researchflow-itemmenu-create .menu-iconic-icon,
-          menuitem#researchflow-itemmenu-link .menu-iconic-icon,
-          menuitem#researchflow-collectionmenu-create .menu-iconic-icon {
-            width: 16px !important;
-            height: 16px !important;
-            max-width: 16px !important;
-            max-height: 16px !important;
-          }
         `;
           (doc.head || doc.documentElement).appendChild(style);
           windowElements.push(style);
@@ -265,7 +257,9 @@ export const hostWindowLifecycleMethods = {
         e.stopPropagation?.();
         const tabs = window?.Zotero_Tabs || (typeof (window as any).Zotero_Tabs !== 'undefined' ? (window as any).Zotero_Tabs : null);
         if (tabs && tabs.selectedTab && tabs.selectedTab.type === 'reader') {
-          this.createRecordFromReader(window);
+          if (this.getPref('enableReaderIntegration', true)) {
+            this.createRecordFromReader(window);
+          }
         } else {
           this.createManuscriptFromSelection(window);
         }

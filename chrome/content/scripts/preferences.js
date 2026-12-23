@@ -126,7 +126,7 @@
       {
         key: "enableReaderIntegration",
         label: "PDF 阅读器划选摘录 (PDF Reader Excerpt)",
-        desc: "在内置 PDF 阅读器划选文字或批注时，右键浮窗提供一键发送至手稿撰写笔记。",
+        desc: "在内置 PDF 阅读器划选文字时，支持通过快捷键 (Ctrl+Shift+R) 一键发送至手稿撰写笔记。",
         l10nLabel: "researchflow-pref-field-enable-reader-integration-label",
         l10nDesc: "researchflow-pref-field-enable-reader-integration-desc",
         type: "check"
@@ -245,7 +245,7 @@
   };
 
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.4";
+  var DEFAULT_VERSION = "17.0.5";
 
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {

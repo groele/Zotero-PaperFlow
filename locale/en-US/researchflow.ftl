@@ -142,7 +142,7 @@ researchflow-pref-field-show-context-menu-label = Show Actions in Item and Colle
 researchflow-pref-field-show-context-menu-desc = Adds quick actions to library item and collection context menus.
 
 researchflow-pref-field-enable-reader-integration-label = Enable Text Selection & Annotation Excerpts in PDF Reader
-researchflow-pref-field-enable-reader-integration-desc = Quickly excerpt text or annotations into manuscript notes via right-click or shortcut (Ctrl+Shift+R).
+researchflow-pref-field-enable-reader-integration-desc = Quickly excerpt selected text into manuscript notes via shortcut (Ctrl+Shift+R) in the PDF reader.
 
 researchflow-pref-field-sync-status-tags-label = Automatically Synchronize Status Tags to Zotero Items
 researchflow-pref-field-sync-status-tags-desc = Applies colorful status tags (e.g. PaperFlow/04-同行审稿中) to linked Zotero items. Disabled by default.

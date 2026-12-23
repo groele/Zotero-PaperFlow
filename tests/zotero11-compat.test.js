@@ -1,12 +1,9 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
-import vm from 'node:vm';
-import { fileURLToPath } from 'node:url';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const root = path.resolve(__dirname, '..');
 
 function loadPaperFlowIndex(zoteroOverrides = {}) {
@@ -40,7 +37,7 @@ function loadPaperFlowIndex(zoteroOverrides = {}) {
     PathUtils: { join: (...parts) => parts.join('/') },
     rootURI: 'jar:file:///paperflow.xpi!/',
     addonId: 'zotero-paperflow@groele.org',
-    version: '17.0.4',
+    version: '17.0.5',
     console,
     setTimeout,
     clearTimeout,
@@ -56,7 +53,7 @@ test('bootstrap.js uses loadSubScriptWithOptions with allowUnsafeURL for Zotero 
   assert.match(bootstrap, /loadSubScript\s*\(\s*scriptURL\s*,\s*ctx\s*\)/);
 });
 
-test('menus.ts registers reader menu on main/menubar/edit with enableForTabTypes in Zotero 11', () => {
+test('menus.ts does not register reader menu on main/menubar/edit in Zotero 11', () => {
   const registered = [];
   const { host } = loadPaperFlowIndex({
     platformMajorVersion: 153,
@@ -70,12 +67,10 @@ test('menus.ts registers reader menu on main/menubar/edit with enableForTabTypes
     },
   });
   host.updateReaderContextMenu();
-  assert.equal(registered.length, 1);
-  assert.equal(registered[0].target, 'main/menubar/edit');
-  assert.deepEqual(Array.from(registered[0].enableForTabTypes), ['reader']);
+  assert.equal(registered.length, 0);
 });
 
-test('menus.ts keeps reader/menubar/edit target on Zotero 10', () => {
+test('menus.ts does not register reader menu on reader/menubar/edit in Zotero 10', () => {
   const registered = [];
   const { host } = loadPaperFlowIndex({
     platformMajorVersion: 140,
@@ -89,9 +84,7 @@ test('menus.ts keeps reader/menubar/edit target on Zotero 10', () => {
     },
   });
   host.updateReaderContextMenu();
-  assert.equal(registered.length, 1);
-  assert.equal(registered[0].target, 'reader/menubar/edit');
-  assert.equal(registered[0].enableForTabTypes, undefined);
+  assert.equal(registered.length, 0);
 });
 
 test('ensureToolbarButton injects into multiple Zotero 11 library-view toolbars without duplicate IDs', () => {

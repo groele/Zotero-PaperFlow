@@ -142,7 +142,7 @@ researchflow-pref-field-show-context-menu-label = 在文献条目与分类集合
 researchflow-pref-field-show-context-menu-desc = 在文献列表右键菜单提供「新建论文稿件管线」「关联到现有论文稿件」等快捷入口。
 
 researchflow-pref-field-enable-reader-integration-label = 在 PDF 阅读器中启用快捷选中文本/批注摘录
-researchflow-pref-field-enable-reader-integration-desc = 在 PDF 阅读器内支持通过右键或快捷键 (Ctrl+Shift+R) 将选中文本/批注快速摘录至手稿管线笔记。
+researchflow-pref-field-enable-reader-integration-desc = 在 PDF 阅读器内支持通过快捷键 (Ctrl+Shift+R) 将选中文本快速摘录至手稿管线笔记。
 
 researchflow-pref-field-sync-status-tags-label = 稿件流程状态更新时自动向 Zotero 条目同步彩色标签
 researchflow-pref-field-sync-status-tags-desc = 开启后自动将稿件当前所处阶段（如 PaperFlow/04-同行审稿中）同步打在关联的 Zotero 文献条目上。默认关闭以防止污染文献标签云。

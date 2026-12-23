@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.4";
+  var DEFAULT_VERSION = "17.0.5";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -1454,37 +1454,7 @@
         }
         this._menuManagerReader = null;
       }
-      const enableReader = Boolean(this.getPref("enableReaderIntegration", true));
-      if (enableReader && Zotero.MenuManager && typeof Zotero.MenuManager.registerMenu === "function") {
-        const zh = isZhHostLocale2(this);
-        const isZotero11OrLater = typeof Zotero !== "undefined" && Number(Zotero.platformMajorVersion) >= 153 || Number.parseInt(String(typeof Zotero !== "undefined" && Zotero.version || "0"), 10) >= 11;
-        try {
-          this._menuManagerReader = Zotero.MenuManager.registerMenu({
-            menuID: "researchflow-reader-context",
-            pluginID: ADDON_ID,
-            target: isZotero11OrLater ? "main/menubar/edit" : "reader/menubar/edit",
-            ...isZotero11OrLater ? { enableForTabTypes: ["reader"] } : {},
-            menus: [
-              {
-                menuType: "menuitem",
-                label: zh ? "📝 摘录至 Zotero PaperFlow 稿件研究笔记" : "📝 Excerpt to Zotero PaperFlow Manuscript Notes",
-                icon: `${CHROME_ROOT}icons/researchflow.svg`,
-                onCommand: (event) => {
-                  if (this._disposed) return;
-                  try {
-                    const targetWin = event?.target?.ownerDocument?.defaultView || Zotero.getMainWindow?.() || null;
-                    this.createRecordFromReader(targetWin);
-                  } catch (err) {
-                    Zotero.logError?.("[PaperFlow] Reader context error: " + err);
-                  }
-                }
-              }
-            ]
-          });
-        } catch (err) {
-          Zotero.logError?.("[PaperFlow] MenuManager register failed: " + err);
-        }
-      }
+      this.purgeStaleContextMenus();
     },
     updateItemContextMenu() {
       if (this._menuManagerItem && Zotero.MenuManager?.unregisterMenu) {
@@ -1541,6 +1511,7 @@
       const staleMenuIds = [
         "researchflow-tools-menu",
         "researchflow-tools-preferences",
+        "researchflow-reader-context",
         "researchflow-itemmenu-separator",
         "researchflow-itemmenu-create",
         "researchflow-itemmenu-link",
@@ -2731,14 +2702,6 @@
             margin: 0 auto !important;
           }
 
-          menuitem#researchflow-itemmenu-create .menu-iconic-icon,
-          menuitem#researchflow-itemmenu-link .menu-iconic-icon,
-          menuitem#researchflow-collectionmenu-create .menu-iconic-icon {
-            width: 16px !important;
-            height: 16px !important;
-            max-width: 16px !important;
-            max-height: 16px !important;
-          }
         `;
             (doc.head || doc.documentElement).appendChild(style);
             windowElements.push(style);
@@ -2756,7 +2719,9 @@
           e.stopPropagation?.();
           const tabs = window2?.Zotero_Tabs || (typeof window2.Zotero_Tabs !== "undefined" ? window2.Zotero_Tabs : null);
           if (tabs && tabs.selectedTab && tabs.selectedTab.type === "reader") {
-            this.createRecordFromReader(window2);
+            if (this.getPref("enableReaderIntegration", true)) {
+              this.createRecordFromReader(window2);
+            }
           } else {
             this.createManuscriptFromSelection(window2);
           }

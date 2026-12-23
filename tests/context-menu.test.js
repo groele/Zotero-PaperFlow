@@ -111,31 +111,18 @@ test('toggling showContextMenu from true to false unregisters the menu item', ()
 });
 
 
-test('by default (enableReaderIntegration = true), reader context menu is registered via MenuManager', () => {
+test('updateReaderContextMenu does not register any Edit menubar item', () => {
   const { runtime, registeredMenus } = createTestRuntime({});
-  runtime.updateReaderContextMenu();
-  assert.equal(registeredMenus.length, 1);
-  assert.equal(registeredMenus[0].target, 'reader/menubar/edit');
-  assert.equal(runtime._menuManagerReader, 'menu-id-123');
-});
-
-test('when enableReaderIntegration = false, reader context menu is not registered', () => {
-  const { runtime, registeredMenus } = createTestRuntime({
-    'extensions.researchflow.enableReaderIntegration': false
-  });
   runtime.updateReaderContextMenu();
   assert.equal(registeredMenus.length, 0);
   assert.equal(runtime._menuManagerReader, null);
 });
 
-test('toggling enableReaderIntegration from true to false unregisters the reader menu', () => {
+test('updateReaderContextMenu unregisters any existing reader menu handle', () => {
   const { runtime, registeredMenus, unregisteredMenus } = createTestRuntime({});
+  runtime._menuManagerReader = 'menu-id-123';
   runtime.updateReaderContextMenu();
-  assert.equal(registeredMenus.length, 1);
-  assert.equal(runtime._menuManagerReader, 'menu-id-123');
-
-  runtime.getPref = (key) => key === 'enableReaderIntegration' ? false : true;
-  runtime.updateReaderContextMenu();
+  assert.equal(registeredMenus.length, 0);
   assert.equal(runtime._menuManagerReader, null);
   assert.deepEqual(unregisteredMenus, ['menu-id-123']);
 });
