@@ -6,7 +6,7 @@ import { showGlobalToast, showAcceptanceCelebration } from './toast-and-celebrat
 
 export { showGlobalToast, showAcceptanceCelebration };
 
-export const RF_OPTIONS_RENDER_VERSION = '17.0.8';
+export const RF_OPTIONS_RENDER_VERSION = '17.0.9';
 export const UI_THEME_OPTIONS = new Set(['system', 'light', 'dark']);
 
 let modalScope: LifecycleScope | null = null;

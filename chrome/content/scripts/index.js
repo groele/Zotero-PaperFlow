@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.8";
+  var DEFAULT_VERSION = "17.0.9";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -2396,7 +2396,13 @@
   }
 
   // src/backup/snapshots.ts
-  var validId = /^\d{8}T\d{6}Z-[a-f0-9]{16}$/;
+  var legacyId = /^\d{8}T\d{6}Z-[a-f0-9]{16}$/;
+  var flatId = /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_(手动备份|自动备份|恢复前备份)(?:_[a-f0-9]{16})?$/;
+  var labels = { manual: "手动备份", auto: "自动备份", "pre-restore": "恢复前备份" };
+  function localName(createdAt, offset, kind) {
+    const local = new Date(Date.parse(createdAt) + offset * 6e4);
+    return local.toISOString().slice(0, 19).replace("T", "_").replaceAll(":", "-") + "_" + labels[kind];
+  }
   var format = "zotero-flow-snapshot";
   var limit = 128 * 1024 * 1024;
   var own = (value, keys) => Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
@@ -2415,41 +2421,51 @@
     const locations = backupPaths(options);
     const { directory, validateRoot, direct, inspectTree, digest } = locations;
     const join = (...names) => path.join(...names);
-    const child = (dir, name) => join(dir, "data", ...name.split("/"));
+    const child = (dir, name, schema) => schema === 1 ? join(dir, "data", ...name.split("/")) : join(dir, name.replaceAll("/", "+"));
+    const legacy = (base, profile) => join(base, "backups", profile, "snapshots");
+    const locate = (base, profile, id) => join(legacyId.test(id) ? legacy(base, profile) : base, id);
     const folders = async (root) => {
       const profile = await locations.profile();
-      const snapshots = join(directory(await locations.resolve(root)), "backups", profile, "snapshots");
+      const snapshots = directory(await locations.resolve(root));
       await inspectTree(snapshots);
       return { snapshots, profile };
     };
-    async function ids(snapshots) {
-      if (!await io.exists(snapshots)) return [];
-      const children = await io.getChildren(snapshots);
-      return children.map((file) => path.filename(file)).filter((id) => validId.test(id)).sort().reverse();
+    async function ids(base, pattern) {
+      await inspectTree(base);
+      if (!await io.exists(base)) return [];
+      const children = await io.getChildren(base);
+      return children.map((file) => path.filename(file)).filter((id) => pattern.test(id));
     }
     async function list(root) {
       const { snapshots, profile } = await folders(root);
-      const names = await ids(snapshots);
-      const dates = /* @__PURE__ */ new Map();
-      for (let i = 0; i < names.length; i++) {
-        const id = names[i];
-        const stamp = id.slice(0, 15);
-        if (![names[i - 1], names[i + 1]].some((other) => other?.startsWith(stamp))) continue;
-        const entry = await inspect(join(snapshots, id), profile, id).catch(() => null);
-        dates.set(id, entry?.m.createdAt || "");
+      const rows = [];
+      for (const id of await ids(snapshots, flatId)) {
+        const m = await metadata(join(snapshots, id), profile, id).catch(() => void 0);
+        if (m) rows.push({ id, time: m.createdAt });
       }
-      return names.sort((a, b) => b.slice(0, 15).localeCompare(a.slice(0, 15)) || (dates.get(b) || "").localeCompare(dates.get(a) || ""));
+      for (const id of await ids(legacy(snapshots, profile), legacyId)) {
+        const m = await metadata(locate(snapshots, profile, id), profile, id).catch(() => void 0);
+        rows.push({ id, time: m?.createdAt ?? "" });
+      }
+      return rows.sort((a, b) => b.time.localeCompare(a.time) || b.id.localeCompare(a.id)).map((row) => row.id);
     }
     async function metadata(dir, profile, id) {
-      ensure(validId.test(id));
+      ensure(typeof id === "string" && (legacyId.test(id) || flatId.test(id)));
       await inspectTree(dir);
       const meta = join(dir, "manifest.json");
       ensure((await direct(meta, "regular")).size <= 512 * 1024);
       const m = JSON.parse(await io.readUTF8(meta));
-      ensure(own(m, ["format", "schema", "plugin", "addonId", "pluginVersion", "profile", "snapshot", "createdAt", "kind", "files"]));
-      ensure(m.format === format && m.schema === 1 && m.plugin === plugin && m.addonId === addonId2 && m.profile === profile && m.snapshot === id && Array.isArray(m.files) && ["auto", "manual", "pre-restore"].includes(m.kind) && typeof m.pluginVersion === "string" && typeof m.createdAt === "string" && new Date(m.createdAt).toISOString() === m.createdAt);
+      ensure(own(m, [...legacyId.test(id) ? [] : ["utcOffset"], "format", "schema", "plugin", "addonId", "pluginVersion", "profile", "snapshot", "createdAt", "kind", "files"]));
+      ensure(m.format === format && m.schema === (legacyId.test(id) ? 1 : 2) && m.plugin === plugin && m.addonId === addonId2 && m.profile === profile && m.snapshot === id && Array.isArray(m.files) && ["auto", "manual", "pre-restore"].includes(m.kind) && typeof m.pluginVersion === "string" && typeof m.createdAt === "string" && new Date(m.createdAt).toISOString() === m.createdAt);
       ensure(m.files.length === 1 && m.files[0].path === "researchflow-data.json");
-      ensure(m.createdAt.slice(0, 19).replace(/[-:]/g, "") === id.slice(0, 15));
+      if (m.schema === 1) {
+        ensure(m.createdAt.slice(0, 19).replace(/[-:]/g, "") === id.slice(0, 15));
+      } else {
+        const offset = m.utcOffset;
+        ensure(typeof offset === "number" && Number.isInteger(offset) && Math.abs(offset) <= 840);
+        ensure(id.replace(/_[a-f0-9]{16}$/, "") === localName(m.createdAt, offset, m.kind));
+        ensure(m.files.every((f) => f.path.toLowerCase() !== "manifest.json"));
+      }
       relatives(m.files.map((f) => f.path));
       let total = 0;
       for (const f of m.files) {
@@ -2465,7 +2481,7 @@
       await inventory(dir, m);
       const data = {};
       for (const f of m.files) {
-        const file = child(dir, f.path);
+        const file = child(dir, f.path, m.schema);
         await inspectTree(path.parent(file));
         ensure((await direct(file, "regular")).size === f.bytes);
         const text = await io.readUTF8(file);
@@ -2477,15 +2493,15 @@
       return { data, m };
     }
     async function read(root, id) {
-      ensure(validId.test(id));
+      ensure(typeof id === "string" && (legacyId.test(id) || flatId.test(id)));
       const { snapshots, profile } = await folders(root);
-      return (await inspect(join(snapshots, id), profile, id)).data;
+      return (await inspect(locate(snapshots, profile, id), profile, id)).data;
     }
     async function inventory(dir, m) {
       const dirs = /* @__PURE__ */ new Set([dir]);
       const files = [join(dir, "manifest.json")];
       for (const f of m.files) {
-        const name = child(dir, f.path);
+        const name = child(dir, f.path, m.schema);
         files.push(name);
         let d = path.parent(name);
         while (d !== dir) {
@@ -2515,7 +2531,7 @@
     }
     async function rotate(snapshots, profile, keep) {
       const valid = [];
-      const existing = await ids(snapshots);
+      const existing = await ids(snapshots, flatId);
       if (existing.length <= keep) return;
       for (const id of existing) {
         const dir = join(snapshots, id);
@@ -2539,6 +2555,7 @@
     async function write(root, files, kind, keep) {
       ensure(Number.isInteger(keep) && keep >= 1 && keep <= 1e3);
       const names = Object.keys(files).sort();
+      ensure(names.every((name) => name.toLowerCase() !== "manifest.json"));
       relatives(names);
       const signatures = [];
       let total = 0;
@@ -2556,8 +2573,7 @@
       await inspectTree(snapshots);
       if (kind === "auto") {
         let newest;
-        for (const id2 of await ids(snapshots)) {
-          if (newest && newest.snapshot.slice(0, 15) !== id2.slice(0, 15)) break;
+        for (const id2 of await ids(snapshots, flatId)) {
           const m = await metadata(join(snapshots, id2), profile, id2).catch(() => void 0);
           if (m && m.kind !== "pre-restore" && (!newest || newest.createdAt < m.createdAt)) newest = m;
         }
@@ -2568,12 +2584,15 @@
         }
       }
       const createdAt = (/* @__PURE__ */ new Date()).toISOString();
-      const id = createdAt.slice(0, 19).replace(/[-:]/g, "") + "Z-" + locations.nonce();
-      const dir = join(snapshots, ".pending-" + id);
+      const utcOffset = -new Date(createdAt).getTimezoneOffset();
+      const label = localName(createdAt, utcOffset, kind);
+      const id = await io.exists(join(snapshots, label)) ? label + "_" + locations.nonce() : label;
+      const dir = join(snapshots, ".pending-" + locations.nonce());
       const dest = join(snapshots, id);
       const manifest = {
         format,
-        schema: 1,
+        schema: 2,
+        utcOffset,
         plugin,
         addonId: addonId2,
         pluginVersion: version2,
@@ -2585,7 +2604,7 @@
       };
       await io.makeDirectory(dir, { ignoreExisting: false, permissions: 448 });
       for (const name of names) {
-        const file = child(dir, name);
+        const file = child(dir, name, 2);
         await io.makeDirectory(path.parent(file), { createAncestors: true, ignoreExisting: true, permissions: 448 });
         await io.writeUTF8(file, files[name], { mode: "create", flush: true });
       }

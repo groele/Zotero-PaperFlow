@@ -68,7 +68,7 @@ function setup() {
     _databaseHistory:new Map(), _cachedData:JSON.parse(disk.get(file))
   };
   const api = mod.exports.localBackups(db,env);
-  const payload = id => [...disk.keys()].find(k=>k.endsWith(id+'\\data\\researchflow-data.json'));
+  const payload = id => [...disk.keys()].find(k=>k.endsWith(id+'\\researchflow-data.json'));
   const change = (title) => {
     const data=JSON.parse(disk.get(file));
     data.manuscripts[0].title=title;
