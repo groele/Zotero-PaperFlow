@@ -6,188 +6,194 @@
       xmlns:html="http://www.w3.org/1999/xhtml"
       id="researchflow-preferences-pane" class="rf-prefs-container"
       onload="ResearchFlow_Preferences.init(window)">
-  
+
   <html:header class="rf-pref-brand-header">
     <html:div class="rf-pref-brand-row">
       <html:img class="rf-pref-brand-icon" src="chrome://researchflow/content/icons/researchflow.svg" width="20" height="20" alt="" />
-      <html:h1 class="rf-pref-brand-title" data-l10n-id="researchflow-pref-brand-title">Zotero PaperFlow</html:h1>
-      <html:div class="rf-pref-brand-tag">v17.0.7</html:div>
+      <html:h1 class="rf-pref-brand-title" data-l10n-id="researchflow-pref-brand-title"></html:h1>
+      <html:div class="rf-pref-brand-tag">v17.0.8</html:div>
     </html:div>
     <html:div class="rf-pref-brand-slogan" data-l10n-id="researchflow-pref-brand-slogan"></html:div>
     <html:div id="rf-pref-status" class="rf-pref-status" role="status" aria-live="polite" data-l10n-id="researchflow-pref-status-ready"></html:div>
   </html:header>
 
   <!-- Module 1: Window & Workspace Presentation -->
-  <html:details class="rf-setting-group" id="rf-acc-window" aria-labelledby="rf-window-title" open="open">
-    <html:summary class="rf-setting-group-title" id="rf-window-title" data-l10n-id="researchflow-pref-group-window-title"></html:summary>
-    <html:div class="rf-setting-group-body">
-      <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-window-desc"></html:p>
-      
-      <html:div id="rf-pref-window" class="rf-pref-content" />
+  <html:nav class="flow-tabs" role="tablist">
+    <html:button type="button" id="researchflow-settings-tab-0" role="tab" aria-selected="true" tabindex="0" aria-controls="researchflow-settings-tab-0-panel" data-l10n-id="researchflow-settings-tab-0"></html:button>
+    <html:button type="button" id="researchflow-settings-tab-1" role="tab" aria-selected="false" tabindex="-1" aria-controls="researchflow-settings-tab-1-panel" data-l10n-id="researchflow-settings-tab-1"></html:button>
+    <html:button type="button" id="researchflow-settings-tab-2" role="tab" aria-selected="false" tabindex="-1" aria-controls="researchflow-settings-tab-2-panel" data-l10n-id="researchflow-settings-tab-2"></html:button>
+    <html:button type="button" id="researchflow-settings-tab-3" role="tab" aria-selected="false" tabindex="-1" aria-controls="researchflow-settings-tab-3-panel" data-l10n-id="researchflow-settings-tab-3"></html:button>
+  </html:nav>
+  <html:section class="flow-panel" role="tabpanel" id="researchflow-settings-tab-0-panel" aria-labelledby="researchflow-settings-tab-0">
+    <html:details class="rf-setting-group" id="rf-acc-window" aria-labelledby="rf-window-title" open="open">
+      <html:summary class="rf-setting-group-title" id="rf-window-title" data-l10n-id="researchflow-pref-group-window-title"></html:summary>
+      <html:div class="rf-setting-group-body">
+        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-window-desc"></html:p>
 
-      <html:div class="rf-sub-action-group">
-        <html:button id="rf-btn-open-workspace" class="rf-sub-action-btn" type="button">
-          <html:span data-l10n-id="researchflow-pref-btn-open-workspace"></html:span>
-          <html:span class="rf-sub-chevron">›</html:span>
-        </html:button>
-        <html:button id="rf-btn-open-subwindow" class="rf-sub-action-btn" type="button">
-          <html:span data-l10n-id="researchflow-pref-btn-open-subwindow"></html:span>
-          <html:span class="rf-sub-chevron">›</html:span>
-        </html:button>
-        <html:button id="rf-btn-open-window" class="rf-sub-action-btn" type="button">
-          <html:span data-l10n-id="researchflow-pref-btn-open-window"></html:span>
-          <html:span class="rf-sub-chevron">›</html:span>
-        </html:button>
-      </html:div>
-    </html:div>
-  </html:details>
+        <html:div id="rf-pref-window" class="rf-pref-content" />
 
-  <!-- Module 2: Host & Literature Integration -->
-  <html:details class="rf-setting-group" id="rf-acc-integration" aria-labelledby="rf-integration-title">
-    <html:summary class="rf-setting-group-title" id="rf-integration-title" data-l10n-id="researchflow-pref-group-integration-title"></html:summary>
-    <html:div class="rf-setting-group-body">
-      <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-integration-desc"></html:p>
-      
-      <html:div id="rf-pref-integration" class="rf-pref-content" />
-    </html:div>
-  </html:details>
-
-  <!-- Module 3: Manuscripts Kanban & Peer Review Workflow -->
-  <html:details class="rf-setting-group" id="rf-acc-workflow" aria-labelledby="rf-workflow-title">
-    <html:summary class="rf-setting-group-title" id="rf-workflow-title" data-l10n-id="researchflow-pref-group-workflow-title"></html:summary>
-    <html:div class="rf-setting-group-body">
-      <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-workflow-desc"></html:p>
-      
-      <html:div id="rf-pref-workflow" class="rf-pref-content" />
-    </html:div>
-  </html:details>
-
-  <html:details class="rf-setting-group" id="rf-acc-backups" aria-labelledby="rf-local-title">
-    <html:summary class="rf-setting-group-title" id="rf-local-title" data-l10n-id="researchflow-local-data"></html:summary>
-    <html:div class="rf-setting-group-body">
-    <html:div class="flow-storage" id="rf-local-archive" data-flow-storage="PaperFlow">
-        <html:p class="flow-desc" data-l10n-id="researchflow-local-data-help"></html:p>
-        <html:div class="flow-block flow-location">
-          <html:label id="rf-local-destination-label" for="rf-local-destination" data-l10n-id="researchflow-local-location"></html:label>
-          <html:p id="rf-local-destination" aria-labelledby="rf-local-destination-label" dir="auto"></html:p>
-          <html:div class="flow-row">
-            <html:button type="button" id="rf-local-choose" data-l10n-id="researchflow-local-choose"></html:button>
-            <html:button type="button" id="rf-local-default" data-l10n-id="researchflow-local-default"></html:button>
-            <html:button type="button" id="rf-local-reveal" data-l10n-id="researchflow-local-reveal"></html:button>
-          </html:div>
-          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-safety"></html:p>
-        </html:div>
-        <html:div class="flow-block flow-schedule">
-          <html:label class="flow-check"><html:input type="checkbox" id="rf-local-auto"/><html:span data-l10n-id="researchflow-local-auto"></html:span></html:label>
-          <html:div class="flow-limits">
-            <html:div class="flow-field">
-              <html:label id="rf-local-hours-label" for="rf-local-hours" data-l10n-id="researchflow-local-period"></html:label>
-              <html:input id="rf-local-hours" aria-labelledby="rf-local-hours-label" type="number" step="1" min="1" max="168"/>
-            </html:div>
-            <html:div class="flow-field">
-              <html:label id="rf-local-keep-label" for="rf-local-keep" data-l10n-id="researchflow-local-keep"></html:label>
-              <html:input id="rf-local-keep" aria-labelledby="rf-local-keep-label" type="number" step="1" min="2" max="100"/>
-            </html:div>
-          </html:div>
-          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-policy"></html:p>
-        </html:div>
-        <html:div class="flow-block flow-history">
-          <html:div class="flow-heading">
-            <html:label id="rf-local-history-label" for="rf-local-history" data-l10n-id="researchflow-local-history"></html:label>
-            <html:button type="button" id="rf-local-backup" data-flow-primary="true" data-l10n-id="researchflow-local-backup" disabled="disabled"></html:button>
-          </html:div>
-          <html:div class="flow-list">
-            <html:select id="rf-local-history" aria-labelledby="rf-local-history-label"></html:select>
-            <html:button type="button" id="rf-local-refresh" data-l10n-id="researchflow-local-refresh"></html:button>
-          </html:div>
-          <html:div class="flow-row">
-            <html:button type="button" id="rf-local-verify" data-l10n-id="researchflow-local-verify"></html:button>
-            <html:button type="button" id="rf-local-apply" data-l10n-id="researchflow-local-apply"></html:button>
-          </html:div>
-          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-recovery"></html:p>
-          <html:p id="rf-local-archive-status" data-flow-status="true" role="status" aria-live="polite"></html:p>
-        </html:div>
-      </html:div>
-    </html:div>
-  </html:details>
-
-  <!-- Module 4: Data Storage, Cloud Sync & Resilience -->
-  <html:details class="rf-setting-group" id="rf-acc-data" aria-labelledby="rf-data-title">
-    <html:summary class="rf-setting-group-title" id="rf-data-title" data-l10n-id="researchflow-pref-group-data-title"></html:summary>
-    <html:div class="rf-setting-group-body">
-      
-      <html:div class="rf-setting-subgroup" id="rf-acc-sync">
-        <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-sync-title"></html:h3>
-        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-sync-desc"></html:p>
-        <html:div class="rf-storage-path-box">
-          <html:span class="rf-storage-icon" data-l10n-id="researchflow-pref-storage-path-prefix"></html:span>
-          <html:code id="rf-data-path-label" class="rf-storage-code">Zotero/researchflow-data.json</html:code>
-        </html:div>
-        <html:div id="rf-pref-data-sync" class="rf-pref-content" style="margin-top: 6px;" />
-        <html:div class="rf-sub-action-group" style="margin-top: 10px;">
-          <html:button id="rf-btn-open-cloud-settings" class="rf-sub-action-btn" type="button">
-            <html:span data-l10n-id="researchflow-pref-btn-cloud-settings"></html:span>
-            <html:span class="rf-sub-chevron">›</html:span>
-          </html:button>
-        </html:div>
-      </html:div>
-
-      <html:div class="rf-setting-subgroup" id="rf-acc-export">
-        <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-export-title"></html:h3>
-        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-export-desc"></html:p>
         <html:div class="rf-sub-action-group">
-          <html:button id="rf-btn-export-db" class="rf-sub-action-btn" type="button">
-            <html:span data-l10n-id="researchflow-pref-btn-export-db"></html:span>
+          <html:button id="rf-btn-open-workspace" class="rf-sub-action-btn" type="button">
+            <html:span data-l10n-id="researchflow-pref-btn-open-workspace"></html:span>
+            <html:span class="rf-sub-chevron">›</html:span>
+          </html:button>
+          <html:button id="rf-btn-open-subwindow" class="rf-sub-action-btn" type="button">
+            <html:span data-l10n-id="researchflow-pref-btn-open-subwindow"></html:span>
+            <html:span class="rf-sub-chevron">›</html:span>
+          </html:button>
+          <html:button id="rf-btn-open-window" class="rf-sub-action-btn" type="button">
+            <html:span data-l10n-id="researchflow-pref-btn-open-window"></html:span>
             <html:span class="rf-sub-chevron">›</html:span>
           </html:button>
         </html:div>
       </html:div>
+    </html:details>
+  </html:section>
+  <html:section class="flow-panel" role="tabpanel" id="researchflow-settings-tab-1-panel" aria-labelledby="researchflow-settings-tab-1" hidden="hidden">
+    <html:details class="rf-setting-group" id="rf-acc-integration" aria-labelledby="rf-integration-title">
+      <html:summary class="rf-setting-group-title" id="rf-integration-title" data-l10n-id="researchflow-pref-group-integration-title"></html:summary>
+      <html:div class="rf-setting-group-body">
+        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-integration-desc"></html:p>
 
-      <html:div class="rf-setting-subgroup" id="rf-acc-import">
-        <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-import-title"></html:h3>
-        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-import-desc"></html:p>
-        <html:div class="rf-sub-action-group">
-          <html:button id="rf-btn-import-file" class="rf-sub-action-btn" type="button">
-            <html:span data-l10n-id="researchflow-pref-btn-import-file"></html:span>
+        <html:div id="rf-pref-integration" class="rf-pref-content" />
+      </html:div>
+    </html:details>
+  </html:section>
+  <html:section class="flow-panel" role="tabpanel" id="researchflow-settings-tab-2-panel" aria-labelledby="researchflow-settings-tab-2" hidden="hidden">
+    <html:details class="rf-setting-group" id="rf-acc-workflow" aria-labelledby="rf-workflow-title">
+      <html:summary class="rf-setting-group-title" id="rf-workflow-title" data-l10n-id="researchflow-pref-group-workflow-title"></html:summary>
+      <html:div class="rf-setting-group-body">
+        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-workflow-desc"></html:p>
+
+        <html:div id="rf-pref-workflow" class="rf-pref-content" />
+      </html:div>
+    </html:details>
+  </html:section>
+  <html:section class="flow-panel" role="tabpanel" id="researchflow-settings-tab-3-panel" aria-labelledby="researchflow-settings-tab-3" hidden="hidden">
+    <html:details class="rf-setting-group" id="rf-acc-backups" aria-labelledby="rf-local-title">
+      <html:summary class="rf-setting-group-title" id="rf-local-title" data-l10n-id="researchflow-local-data"></html:summary>
+      <html:div class="rf-setting-group-body">
+      <html:div class="flow-storage" id="rf-local-archive" data-flow-storage="PaperFlow">
+          <html:p class="flow-desc" data-l10n-id="researchflow-local-data-help"></html:p>
+          <html:div class="flow-block flow-location">
+            <html:label id="rf-local-destination-label" for="rf-local-destination" data-l10n-id="researchflow-local-location"></html:label>
+            <html:p id="rf-local-destination" aria-labelledby="rf-local-destination-label" dir="auto"></html:p>
+            <html:div class="flow-row">
+              <html:button type="button" id="rf-local-choose" data-l10n-id="researchflow-local-choose"></html:button>
+              <html:button type="button" id="rf-local-default" data-l10n-id="researchflow-local-default"></html:button>
+              <html:button type="button" id="rf-local-reveal" data-l10n-id="researchflow-local-reveal"></html:button>
+            </html:div>
+            <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-safety"></html:p>
+          </html:div>
+          <html:div class="flow-block flow-schedule">
+            <html:label class="flow-check"><html:input type="checkbox" id="rf-local-auto"/><html:span data-l10n-id="researchflow-local-auto"></html:span></html:label>
+            <html:div class="flow-limits">
+              <html:div class="flow-field">
+                <html:label id="rf-local-hours-label" for="rf-local-hours" data-l10n-id="researchflow-local-period"></html:label>
+                <html:input id="rf-local-hours" aria-labelledby="rf-local-hours-label" type="number" step="1" min="1" max="168"/>
+              </html:div>
+              <html:div class="flow-field">
+                <html:label id="rf-local-keep-label" for="rf-local-keep" data-l10n-id="researchflow-local-keep"></html:label>
+                <html:input id="rf-local-keep" aria-labelledby="rf-local-keep-label" type="number" step="1" min="2" max="100"/>
+              </html:div>
+            </html:div>
+            <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-policy"></html:p>
+          </html:div>
+          <html:div class="flow-block flow-history">
+            <html:div class="flow-heading">
+              <html:label id="rf-local-history-label" for="rf-local-history" data-l10n-id="researchflow-local-history"></html:label>
+              <html:button type="button" id="rf-local-backup" data-flow-primary="true" data-l10n-id="researchflow-local-backup" disabled="disabled"></html:button>
+            </html:div>
+            <html:div class="flow-list">
+              <html:select id="rf-local-history" aria-labelledby="rf-local-history-label"></html:select>
+              <html:button type="button" id="rf-local-refresh" data-l10n-id="researchflow-local-refresh"></html:button>
+            </html:div>
+            <html:div class="flow-row">
+              <html:button type="button" id="rf-local-verify" data-l10n-id="researchflow-local-verify"></html:button>
+              <html:button type="button" id="rf-local-apply" data-l10n-id="researchflow-local-apply"></html:button>
+            </html:div>
+            <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-recovery"></html:p>
+            <html:p id="rf-local-archive-status" data-flow-status="true" role="status" aria-live="polite"></html:p>
+          </html:div>
+        </html:div>
+      </html:div>
+    </html:details>
+    <html:details class="rf-setting-group" id="rf-acc-data" aria-labelledby="rf-data-title">
+      <html:summary class="rf-setting-group-title" id="rf-data-title" data-l10n-id="researchflow-pref-group-data-title"></html:summary>
+      <html:div class="rf-setting-group-body">
+
+        <html:div class="rf-setting-subgroup" id="rf-acc-sync">
+          <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-sync-title"></html:h3>
+          <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-sync-desc"></html:p>
+          <html:div class="rf-storage-path-box">
+            <html:span class="rf-storage-icon" data-l10n-id="researchflow-pref-storage-path-prefix"></html:span>
+            <html:code id="rf-data-path-label" class="rf-storage-code">Zotero/researchflow-data.json</html:code>
+          </html:div>
+          <html:div id="rf-pref-data-sync" class="rf-pref-content" style="margin-top: 6px;" />
+          <html:div class="rf-sub-action-group" style="margin-top: 10px;">
+            <html:button id="rf-btn-open-cloud-settings" class="rf-sub-action-btn" type="button">
+              <html:span data-l10n-id="researchflow-pref-btn-cloud-settings"></html:span>
+              <html:span class="rf-sub-chevron">›</html:span>
+            </html:button>
+          </html:div>
+        </html:div>
+
+        <html:div class="rf-setting-subgroup" id="rf-acc-export">
+          <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-export-title"></html:h3>
+          <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-export-desc"></html:p>
+          <html:div class="rf-sub-action-group">
+            <html:button id="rf-btn-export-db" class="rf-sub-action-btn" type="button">
+              <html:span data-l10n-id="researchflow-pref-btn-export-db"></html:span>
+              <html:span class="rf-sub-chevron">›</html:span>
+            </html:button>
+          </html:div>
+        </html:div>
+
+        <html:div class="rf-setting-subgroup" id="rf-acc-import">
+          <html:h3 class="rf-setting-subgroup-title" data-l10n-id="researchflow-pref-subgroup-import-title"></html:h3>
+          <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-subgroup-import-desc"></html:p>
+          <html:div class="rf-sub-action-group">
+            <html:button id="rf-btn-import-file" class="rf-sub-action-btn" type="button">
+              <html:span data-l10n-id="researchflow-pref-btn-import-file"></html:span>
+              <html:span class="rf-sub-chevron">›</html:span>
+            </html:button>
+            <html:button id="rf-btn-restore-backup" class="rf-sub-action-btn" type="button">
+              <html:span data-l10n-id="researchflow-pref-btn-restore-backup"></html:span>
+              <html:span class="rf-sub-chevron">›</html:span>
+            </html:button>
+            <html:button id="rf-btn-conflict-recovery" class="rf-sub-action-btn" type="button">
+              <html:span data-l10n-id="researchflow-recovery-open"></html:span>
+              <html:span class="rf-sub-chevron">›</html:span>
+            </html:button>
+          </html:div>
+          <html:p id="rf-import-status" class="rf-import-status-text" role="status" aria-live="polite"></html:p>
+        </html:div>
+
+      </html:div>
+    </html:details>
+    <html:details class="rf-setting-group" id="rf-acc-about" aria-labelledby="rf-about-title">
+      <html:summary class="rf-setting-group-title" id="rf-about-title" data-l10n-id="researchflow-pref-group-about-title"></html:summary>
+      <html:div class="rf-setting-group-body">
+        <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-about-desc"></html:p>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-version-label"></html:strong> <span>v17.0.8</span></html:div>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-compat-label"></html:strong> <span data-l10n-id="researchflow-pref-compat-value"></span></html:div>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-release-desc-label"></html:strong> <span data-l10n-id="researchflow-pref-release-desc-value"></span></html:div>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-build-date-label"></html:strong> <span>2026-12-26</span></html:div>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-package-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.8/zotero-paperflow-17.0.8.xpi" target="_blank" rel="noopener noreferrer">zotero-paperflow-17.0.8.xpi</html:a></html:div>
+        <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-repo-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow" target="_blank" rel="noopener noreferrer">github.com/groele/Zotero-PaperFlow</html:a></html:div>
+        <html:div class="rf-sub-action-group" style="margin-top: 12px;">
+          <html:button id="rf-btn-export-diag" class="rf-sub-action-btn" type="button">
+            <html:span data-l10n-id="researchflow-pref-btn-export-diag"></html:span>
             <html:span class="rf-sub-chevron">›</html:span>
           </html:button>
-          <html:button id="rf-btn-restore-backup" class="rf-sub-action-btn" type="button">
-            <html:span data-l10n-id="researchflow-pref-btn-restore-backup"></html:span>
-            <html:span class="rf-sub-chevron">›</html:span>
-          </html:button>
-          <html:button id="rf-btn-conflict-recovery" class="rf-sub-action-btn" type="button">
-            <html:span data-l10n-id="researchflow-recovery-open"></html:span>
+          <html:button id="rf-btn-reset-defaults" class="rf-sub-action-btn" type="button">
+            <html:span data-l10n-id="researchflow-pref-btn-reset-defaults"></html:span>
             <html:span class="rf-sub-chevron">›</html:span>
           </html:button>
         </html:div>
-        <html:p id="rf-import-status" class="rf-import-status-text" role="status" aria-live="polite"></html:p>
       </html:div>
+    </html:details>
+  </html:section>
 
-    </html:div>
-  </html:details>
-
-  <!-- Module 5: Version Information & Diagnostics -->
-  <html:details class="rf-setting-group" id="rf-acc-about" aria-labelledby="rf-about-title">
-    <html:summary class="rf-setting-group-title" id="rf-about-title" data-l10n-id="researchflow-pref-group-about-title"></html:summary>
-    <html:div class="rf-setting-group-body">
-      <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-about-desc"></html:p>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-version-label"></html:strong> <span>v17.0.7</span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-compat-label"></html:strong> <span data-l10n-id="researchflow-pref-compat-value"></span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-release-desc-label"></html:strong> <span data-l10n-id="researchflow-pref-release-desc-value"></span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-build-date-label"></html:strong> <span>2026-12-26</span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-package-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi" target="_blank" rel="noopener noreferrer">zotero-paperflow-17.0.7.xpi</html:a></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-repo-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow" target="_blank" rel="noopener noreferrer">github.com/groele/Zotero-PaperFlow</html:a></html:div>
-      <html:div class="rf-sub-action-group" style="margin-top: 12px;">
-        <html:button id="rf-btn-export-diag" class="rf-sub-action-btn" type="button">
-          <html:span data-l10n-id="researchflow-pref-btn-export-diag"></html:span>
-          <html:span class="rf-sub-chevron">›</html:span>
-        </html:button>
-        <html:button id="rf-btn-reset-defaults" class="rf-sub-action-btn" type="button">
-          <html:span data-l10n-id="researchflow-pref-btn-reset-defaults"></html:span>
-          <html:span class="rf-sub-chevron">›</html:span>
-        </html:button>
-      </html:div>
-    </html:div>
-  </html:details>
 
 </vbox>

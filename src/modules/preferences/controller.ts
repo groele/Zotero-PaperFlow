@@ -1,3 +1,4 @@
+import { bindSettingsTabs } from './settings-tabs.js';
 /**
  * Zotero PaperFlow Preferences - Controller & DOM Bindings
  */
@@ -181,6 +182,8 @@ export function initPreferencesWindow(win: Window): void {
     prefWindowScopes.set(win, winScope);
   }
   const renderScope = resetWeakScope(prefRenderScopes, win, winScope.signal);
+  const pane = doc.getElementById('researchflow-preferences-pane');
+  if (pane) bindSettingsTabs(pane, renderScope);
 
   renderPreferencesSection(getSectionContainerId(doc, 'rf-pref-window', 'rf-window-settings-list'), 'window', doc, renderScope);
   renderPreferencesSection(getSectionContainerId(doc, 'rf-pref-integration', 'rf-integration-settings-list'), 'integration', doc, renderScope);

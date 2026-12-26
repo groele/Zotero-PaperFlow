@@ -237,6 +237,45 @@
     ]
   };
 
+  // src/modules/preferences/settings-tabs.ts
+  function bindSettingsTabs(root, scope) {
+    const tabs = Array.from(root.querySelectorAll?.(".flow-tabs > button") ?? []);
+    const panels = tabs.map((tab) => root.ownerDocument.getElementById(tab.getAttribute("aria-controls")));
+    function activate(index, focus = false) {
+      tabs.forEach((tab, i) => {
+        const selected = i === index;
+        tab.tabIndex = selected ? 0 : -1;
+        tab.setAttribute("aria-selected", String(selected));
+        const panel = panels[i];
+        if (!panel) return;
+        panel.hidden = !selected;
+        if (selected && !panel.hasAttribute("data-visited")) {
+          const first = panel.querySelector("details");
+          if (first) first.open = true;
+          panel.setAttribute("data-visited", "true");
+        }
+      });
+      if (focus) tabs[index]?.focus();
+    }
+    tabs.forEach((tab, i) => {
+      scope.on(tab, "click", () => activate(i));
+      scope.on(tab, "keydown", (rawEvent) => {
+        const event = rawEvent;
+        const next = /* @__PURE__ */ new Map([
+          ["Home", 0],
+          ["End", tabs.length - 1],
+          ["ArrowLeft", (i + tabs.length - 1) % tabs.length],
+          ["ArrowRight", (i + 1) % tabs.length]
+        ]);
+        const index = next.get(event.key);
+        if (index === void 0) return;
+        event.preventDefault();
+        activate(index, true);
+      });
+    });
+    activate(Math.max(0, tabs.findIndex((tab) => tab.getAttribute("aria-selected") === "true")));
+  }
+
   // src/modules/preferences/backup.ts
   var prefix = "researchflow-local-";
   function mountBackups(win, api, scope) {
@@ -387,7 +426,7 @@
   }
 
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.7";
+  var DEFAULT_VERSION = "17.0.8";
 
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {
@@ -871,6 +910,8 @@
       prefWindowScopes.set(win, winScope);
     }
     const renderScope = resetWeakScope(prefRenderScopes, win, winScope.signal);
+    const pane = doc.getElementById("researchflow-preferences-pane");
+    if (pane) bindSettingsTabs(pane, renderScope);
     renderPreferencesSection(getSectionContainerId(doc, "rf-pref-window", "rf-window-settings-list"), "window", doc, renderScope);
     renderPreferencesSection(getSectionContainerId(doc, "rf-pref-integration", "rf-integration-settings-list"), "integration", doc, renderScope);
     renderPreferencesSection(getSectionContainerId(doc, "rf-pref-workflow", "rf-workflow-settings-list"), "workflow", doc, renderScope);

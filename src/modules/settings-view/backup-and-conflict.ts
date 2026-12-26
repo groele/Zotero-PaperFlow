@@ -31,7 +31,7 @@ export function buildPrivacySafeDiagnostics(sourceDb: any): any {
   const deletedCount = (key: string) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
   return {
     app: 'Zotero PaperFlow',
-    version: '17.0.7',
+    version: '17.0.8',
     exportedAt: new Date().toISOString(),
     environment: {
       language: currentLanguage,

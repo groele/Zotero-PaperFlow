@@ -210,3 +210,8 @@ researchflow-local-location = 备份位置
 researchflow-local-refresh = 刷新
 researchflow-local-flow-safety = 备份为本地明文。更换目录不会移动原文件。
 researchflow-local-flow-policy = 仅在数据变化时自动备份。手动备份和恢复前副本会一直保留。
+
+researchflow-settings-tab-0 = 工作区
+researchflow-settings-tab-1 = 文库联动
+researchflow-settings-tab-2 = 投稿流程
+researchflow-settings-tab-3 = 存储维护

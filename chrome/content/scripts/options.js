@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.7';
+const RF_OPTIONS_RENDER_VERSION = '17.0.8';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -542,7 +542,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.7';
       "use strict";
       init_lifecycle();
       init_toast_and_celebration();
-      RF_OPTIONS_RENDER_VERSION = "17.0.7";
+      RF_OPTIONS_RENDER_VERSION = "17.0.8";
       UI_THEME_OPTIONS = /* @__PURE__ */ new Set(["system", "light", "dark"]);
       modalScope = null;
       workspaceNavScope = null;

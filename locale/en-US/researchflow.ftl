@@ -210,3 +210,8 @@ researchflow-local-location = Backup location
 researchflow-local-refresh = Refresh
 researchflow-local-flow-safety = Backups are unencrypted. Changing folders leaves existing files in place.
 researchflow-local-flow-policy = Automatic backups save changes only. Manual and pre-restore copies are kept.
+
+researchflow-settings-tab-0 = Workspace
+researchflow-settings-tab-1 = Library
+researchflow-settings-tab-2 = Workflow
+researchflow-settings-tab-3 = Storage
