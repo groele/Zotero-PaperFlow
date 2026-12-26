@@ -433,19 +433,27 @@
     });
   }
 
+  // src/backup/privacy.ts
+  var privateKey = /^(?:__proto__|constructor|prototype|_github_sha|_webdav_etag|pat|pass|passphrase|credentials?|.*(?:secret|token|password|api[_-]?key|authorization|private[_-]?key))$/i;
+  function portableDatabase(source) {
+    return JSON.parse(JSON.stringify(source ?? {}, (key, value) => {
+      if (privateKey.test(key)) return void 0;
+      if (key === "syncProviders" && value && typeof value === "object") {
+        return JSON.parse(JSON.stringify(value, (field, property) => {
+          if (privateKey.test(field) || /^(?:user|username)$/i.test(field)) return void 0;
+          if (/^url$/i.test(field) && typeof property === "string") {
+            return property.replace(/^(https?:\/\/)[^/]*@/i, "$1").split(/[?#]/, 1)[0];
+          }
+          return property;
+        }));
+      }
+      return value;
+    }));
+  }
+
   // src/modules/settings-view/backup-and-conflict.ts
   function stripCredentialsForExport(sourceDb) {
-    const clone = JSON.parse(JSON.stringify(sourceDb || {}));
-    const sp = clone.settings?.syncProviders;
-    if (sp) {
-      if (sp.webdavConfig) delete sp.webdavConfig.pass;
-      if (sp.githubConfig) delete sp.githubConfig.pat;
-      if (sp.metadata?.config) {
-        delete sp.metadata.config.pass;
-        delete sp.metadata.config.pat;
-      }
-    }
-    return clone;
+    return portableDatabase(sourceDb);
   }
   function buildPrivacySafeDiagnostics(sourceDb) {
     const sp = sourceDb?.settings?.syncProviders || {};
@@ -453,7 +461,7 @@
     const deletedCount = (key) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
     return {
       app: "Zotero PaperFlow",
-      version: "17.0.5",
+      version: "17.0.7",
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       environment: {
         language: currentLanguage,

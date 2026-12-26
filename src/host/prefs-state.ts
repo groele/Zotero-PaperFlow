@@ -265,7 +265,7 @@ export const hostPrefsStateMethods = {
         Zotero.Prefs.registerObserver('extensions.researchflow.', (pref: string) => {
           const prefix = 'extensions.researchflow.';
           const key = pref && pref.startsWith(prefix) ? pref.slice(prefix.length) : pref;
-          if (key) {
+          if (key && !key.startsWith('backup.')) {
             const val = this.getPref(key);
             if (this._cachedData) {
               if (!this._cachedData.settings) this._cachedData.settings = {};

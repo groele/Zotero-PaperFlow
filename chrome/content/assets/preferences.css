@@ -1,3 +1,4 @@
+@import url("./backups.css");
 /* PaperFlow preferences: compact, direct-visible groups. */
 .rf-prefs-container {
   --flow-pref-text: var(--fill-primary, light-dark(#262626, #eeeeee));

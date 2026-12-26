@@ -1,4 +1,4 @@
-> **17.0.0 Zotero Flow 统一大版本与架构升级**：全面启用 TypeScript `strict` / `noImplicitAny` / `verbatimModuleSyntax` 静态类型守卫，引入声明式 `AbortController` 生命周期管理消除宿主窗体与工作台监听/定时器泄漏，并统一 Zotero Flow 全家桶版本号至 `v17.0.0`。见[版本说明](docs/releases/v17.0.0.md)。
+> **Zotero PaperFlow 17.0.7** · 新增独立本地快照，修回延期后保留同轮日历事件标识。[备份与恢复说明](docs/releases/v17.0.7.md)
 
 # Zotero PaperFlow
 
@@ -11,7 +11,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.0.5-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.5) · [下载 XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.5/zotero-paperflow-17.0.5.xpi) · [问题反馈](https://github.com/groele/Zotero-PaperFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.0.7-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.7) · [下载 XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi) · [问题反馈](https://github.com/groele/Zotero-PaperFlow/issues)
 
 [产品定位](#overview) · [安装与更新](#installation) · [快速开始](#quick-start) · [核心功能](#features) · [设置与使用](#settings) · [数据、同步与外部服务](#data) · [兼容性与验证范围](#compatibility) · [常见问题](#troubleshooting) · [开发与详细文档](#development) · [系列产品](#series) · [项目来源与许可](#license)
 
@@ -73,6 +73,7 @@ Zotero 偏好页配置窗口和数据维护；工作台中的业务设置按实�
 ## 数据、同步与外部服务
 
 - 主数据库位于 Zotero 数据目录中的 researchflow-data.json；导出 JSON 用于备份和恢复。
+- 在 **设置 → Zotero PaperFlow → 数据存储与备份** 设置本机快照。Windows 默认使用 `D:\Zotero Flow\PaperFlow`，每 24 小时检查变化，保留 11 份自动快照。切换目录不移动旧文件。备份为明文。校验后才可恢复，确认替换前请保存打开的手稿。设置、凭据、冲突草稿和 Zotero 文库不进入快照。
 - Zotero 子笔记与插件数据库是不同的数据副本，不能仅凭子笔记同步认定整个工作台已同步。
 - WebDAV 或 GitHub 同步需用户配置；连接前确认敏感审稿材料与凭据的保存和上传范围。
 
@@ -84,7 +85,7 @@ Zotero 偏好页配置窗口和数据维护；工作台中的业务设置按实�
 |---|---|
 | 当前插件版本 | 16.4.6 |
 | 清单声明的 Zotero 范围 | `10.0` 至 `12.*`（面向 Zotero 10+ 现代 Web Components 架构） |
-| 当前说明 | 严格 TypeScript 检查、16 项架构守卫、149 项单测及打包与标签自检全部通过；无头 Edge 页面验证覆盖浅色/暗色主题与 1440×900、1024×523、640×800 视口下的分享工坊及时间线事件管理器交互。原生 Zotero 进程内图形验收仍以用户安装重启实测为准。 |
+| 当前说明 | 严格 TypeScript 检查、16 项架构守卫、194 项单测及打包与标签自检全部通过；本版在 Windows Zotero 11.0 独立临时配置中通过备份面板及恢复流程的 14 项检查，并独立校验 3 份快照。未在 Zotero 10 或 12 进行实机验证。 |
 
 插件版本与 Zotero 版本分别管理。清单允许安装，不代表所有版本、操作系统和外部服务均已验证。本版已完成自动化与 Chromium 页面验证；Zotero 主配置安装及原生视觉验收尚未完成。
 

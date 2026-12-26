@@ -8,6 +8,7 @@ declare var Zotero: any;
 export const hostShutdownMethods = {
   async shutdown(this: any) {
     this._disposed = true;
+    const stoppingBackups = this.backups?.stop();
     for (const win of this._standaloneWindows || []) {
       try { win.close(); } catch (_) {}
     }
@@ -39,7 +40,7 @@ export const hostShutdownMethods = {
     }
     injectedElements.clear();
 
-    const pendingQueues = [this._saveQueue, this._uiStateQueue].filter(Boolean);
+    const pendingQueues = [stoppingBackups, this._saveQueue, this._uiStateQueue].filter(Boolean);
     if (pendingQueues.length) {
       try {
         await Promise.allSettled(pendingQueues);

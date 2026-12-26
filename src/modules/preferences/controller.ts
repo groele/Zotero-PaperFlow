@@ -1,6 +1,7 @@
 /**
  * Zotero PaperFlow Preferences - Controller & DOM Bindings
  */
+import { mountBackups } from './backup.js';
 import { DEFAULTS, FIELDS } from './schema.js';
 import { bindPreferenceActions } from './actions.js';
 import { createLifecycleScope, resetWeakScope, type LifecycleScope } from '../ui-utils/lifecycle.js';
@@ -198,6 +199,7 @@ export function initPreferencesWindow(win: Window): void {
   bindPreferenceActions(doc, win, getPrefValue, setPrefValue, renderScope);
 
   const zotero = typeof Zotero !== 'undefined' ? Zotero : (win as any).Zotero;
+  const refreshBackups = mountBackups(win, zotero?.ResearchFlow?.backups, renderScope);
   if (hostWin._rfPrefObserverSymbol && zotero?.Prefs?.unregisterObserver) {
     try { zotero.Prefs.unregisterObserver(hostWin._rfPrefObserverSymbol); } catch (_) {}
     hostWin._rfPrefObserverSymbol = null;
@@ -210,6 +212,7 @@ export function initPreferencesWindow(win: Window): void {
         const prefix = 'extensions.researchflow.';
         const key = pref && pref.startsWith(prefix) ? pref.slice(prefix.length) : pref;
         if (key) {
+          if (key === 'autoBackupOnSave' || key === 'backup.policy' || key === 'backup.status') refreshBackups?.();
           const ctrl = doc.getElementById(`rf-pref-${key}`) as any;
           const nextVal = getPrefValue(key);
           if (ctrl) {

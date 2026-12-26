@@ -1,4 +1,4 @@
-> **17.0.0 Unified Zotero Flow Major Release**: Enabled strict TypeScript compiler checks (`noImplicitAny`, `verbatimModuleSyntax`, `ES2023`), introduced declarative `AbortController` lifecycle scopes across host windows and workspace modules, eliminated legacy log branding leftovers, and unified the Zotero Flow suite at `v17.0.0`. [Release notes](docs/releases/v17.0.0.md).
+> **Zotero PaperFlow 17.0.7** · Local snapshots and stable calendar identifiers across deadline extensions. [Backup and recovery](docs/releases/v17.0.7.md)
 
 # Zotero PaperFlow
 
@@ -11,7 +11,7 @@ Manage manuscripts, submission rounds, and review responses.
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.0.5-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.5) · [Download XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.5/zotero-paperflow-17.0.5.xpi) · [Report an issue](https://github.com/groele/Zotero-PaperFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.0.7-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.7) · [Download XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi) · [Report an issue](https://github.com/groele/Zotero-PaperFlow/issues)
 
 [Overview](#overview) · [Installation and updates](#installation) · [Quick start](#quick-start) · [Key features](#features) · [Settings](#settings) · [Data, sync, and services](#data) · [Compatibility and validation](#compatibility) · [Troubleshooting](#troubleshooting) · [Development and documentation](#development) · [The Flow series](#series) · [Origin and license](#license)
 
@@ -73,6 +73,7 @@ Zotero preferences configure window behavior and data maintenance; use workspace
 ## Data, sync, and services
 
 - The main database is researchflow-data.json in Zotero’s data directory; export JSON for backup and recovery.
+- In **Settings → Zotero PaperFlow → Storage and backup**, choose a local backup folder. On Windows the default is `D:\Zotero Flow\PaperFlow`. Check for changes every 24 hours and retain 11 automatic snapshots by default. Changing the folder leaves earlier files in place. Snapshots are unencrypted. Verify before restoring and save open edits first. Snapshots exclude settings, credentials, conflict drafts and Zotero libraries.
 - Zotero child notes and the add-on database are separate data copies; child-note sync does not establish full workspace synchronization.
 - WebDAV or GitHub synchronization requires configuration; check what review materials and credentials are stored or uploaded before connecting.
 
@@ -84,7 +85,7 @@ Zotero preferences configure window behavior and data maintenance; use workspace
 |---|---|
 | Current add-on version | 16.4.6 |
 | Declared Zotero range | `10.0` through `12.*` (for modern Zotero 10+ Web Components architecture) |
-| Evidence boundary | Strict TypeScript checks, 16 architecture guards, 149 unit tests, and packaging/tag self-tests. Headless Edge browser checks verify Light/Dark themes and 1440×900, 1024×523, and 640×800 viewports for Share Studio and Timeline Event Manager. Native Zotero runtime UI inspection remains pending user reinstall and restart. |
+| Evidence boundary | Strict TypeScript checks, 16 architecture guards, 194 unit tests, and packaging/tag self-tests. A temporary Windows Zotero 11.0 profile passed 14 backup and recovery checks with 3 independently verified snapshots. Zotero 10 and 12 have not been tested on-device for this release. |
 
 Add-on and Zotero versions are separate. Manifest compatibility does not establish testing on every host, operating system, or service. This version passed automated and Chromium page checks. Installation and native visual acceptance in the main Zotero profile remain pending.
 

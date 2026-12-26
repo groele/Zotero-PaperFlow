@@ -11,7 +11,7 @@
     <html:div class="rf-pref-brand-row">
       <html:img class="rf-pref-brand-icon" src="chrome://researchflow/content/icons/researchflow.svg" width="20" height="20" alt="" />
       <html:h1 class="rf-pref-brand-title" data-l10n-id="researchflow-pref-brand-title">Zotero PaperFlow</html:h1>
-      <html:div class="rf-pref-brand-tag">v17.0.5</html:div>
+      <html:div class="rf-pref-brand-tag">v17.0.7</html:div>
     </html:div>
     <html:div class="rf-pref-brand-slogan" data-l10n-id="researchflow-pref-brand-slogan"></html:div>
     <html:div id="rf-pref-status" class="rf-pref-status" role="status" aria-live="polite" data-l10n-id="researchflow-pref-status-ready"></html:div>
@@ -59,6 +59,55 @@
       <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-workflow-desc"></html:p>
       
       <html:div id="rf-pref-workflow" class="rf-pref-content" />
+    </html:div>
+  </html:details>
+
+  <html:details class="rf-setting-group" id="rf-acc-backups" aria-labelledby="rf-local-title">
+    <html:summary class="rf-setting-group-title" id="rf-local-title" data-l10n-id="researchflow-local-data"></html:summary>
+    <html:div class="rf-setting-group-body">
+    <html:div class="flow-storage" id="rf-local-archive" data-flow-storage="PaperFlow">
+        <html:p class="flow-desc" data-l10n-id="researchflow-local-data-help"></html:p>
+        <html:div class="flow-block flow-location">
+          <html:label id="rf-local-destination-label" for="rf-local-destination" data-l10n-id="researchflow-local-location"></html:label>
+          <html:p id="rf-local-destination" aria-labelledby="rf-local-destination-label" dir="auto"></html:p>
+          <html:div class="flow-row">
+            <html:button type="button" id="rf-local-choose" data-l10n-id="researchflow-local-choose"></html:button>
+            <html:button type="button" id="rf-local-default" data-l10n-id="researchflow-local-default"></html:button>
+            <html:button type="button" id="rf-local-reveal" data-l10n-id="researchflow-local-reveal"></html:button>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-safety"></html:p>
+        </html:div>
+        <html:div class="flow-block flow-schedule">
+          <html:label class="flow-check"><html:input type="checkbox" id="rf-local-auto"/><html:span data-l10n-id="researchflow-local-auto"></html:span></html:label>
+          <html:div class="flow-limits">
+            <html:div class="flow-field">
+              <html:label id="rf-local-hours-label" for="rf-local-hours" data-l10n-id="researchflow-local-period"></html:label>
+              <html:input id="rf-local-hours" aria-labelledby="rf-local-hours-label" type="number" step="1" min="1" max="168"/>
+            </html:div>
+            <html:div class="flow-field">
+              <html:label id="rf-local-keep-label" for="rf-local-keep" data-l10n-id="researchflow-local-keep"></html:label>
+              <html:input id="rf-local-keep" aria-labelledby="rf-local-keep-label" type="number" step="1" min="2" max="100"/>
+            </html:div>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-policy"></html:p>
+        </html:div>
+        <html:div class="flow-block flow-history">
+          <html:div class="flow-heading">
+            <html:label id="rf-local-history-label" for="rf-local-history" data-l10n-id="researchflow-local-history"></html:label>
+            <html:button type="button" id="rf-local-backup" data-flow-primary="true" data-l10n-id="researchflow-local-backup" disabled="disabled"></html:button>
+          </html:div>
+          <html:div class="flow-list">
+            <html:select id="rf-local-history" aria-labelledby="rf-local-history-label"></html:select>
+            <html:button type="button" id="rf-local-refresh" data-l10n-id="researchflow-local-refresh"></html:button>
+          </html:div>
+          <html:div class="flow-row">
+            <html:button type="button" id="rf-local-verify" data-l10n-id="researchflow-local-verify"></html:button>
+            <html:button type="button" id="rf-local-apply" data-l10n-id="researchflow-local-apply"></html:button>
+          </html:div>
+          <html:p class="flow-desc" data-l10n-id="researchflow-local-flow-recovery"></html:p>
+          <html:p id="rf-local-archive-status" data-flow-status="true" role="status" aria-live="polite"></html:p>
+        </html:div>
+      </html:div>
     </html:div>
   </html:details>
 
@@ -122,11 +171,11 @@
     <html:summary class="rf-setting-group-title" id="rf-about-title" data-l10n-id="researchflow-pref-group-about-title"></html:summary>
     <html:div class="rf-setting-group-body">
       <html:p class="rf-card-desc" data-l10n-id="researchflow-pref-group-about-desc"></html:p>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-version-label"></html:strong> <span>v17.0.5</span></html:div>
+      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-version-label"></html:strong> <span>v17.0.7</span></html:div>
       <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-compat-label"></html:strong> <span data-l10n-id="researchflow-pref-compat-value"></span></html:div>
       <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-release-desc-label"></html:strong> <span data-l10n-id="researchflow-pref-release-desc-value"></span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-build-date-label"></html:strong> <span>2026-12-05</span></html:div>
-      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-package-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.5/zotero-paperflow-17.0.5.xpi" target="_blank" rel="noopener noreferrer">zotero-paperflow-17.0.5.xpi</html:a></html:div>
+      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-build-date-label"></html:strong> <span>2026-12-26</span></html:div>
+      <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-package-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi" target="_blank" rel="noopener noreferrer">zotero-paperflow-17.0.7.xpi</html:a></html:div>
       <html:div class="rf-version-info-row"><html:strong data-l10n-id="researchflow-pref-repo-label"></html:strong> <html:a href="https://github.com/groele/Zotero-PaperFlow" target="_blank" rel="noopener noreferrer">github.com/groele/Zotero-PaperFlow</html:a></html:div>
       <html:div class="rf-sub-action-group" style="margin-top: 12px;">
         <html:button id="rf-btn-export-diag" class="rf-sub-action-btn" type="button">

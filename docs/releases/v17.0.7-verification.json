@@ -1,0 +1,15 @@
+{
+  "version": "17.0.7",
+  "file": "zotero-paperflow-17.0.7.xpi",
+  "size": 629035,
+  "sha256": "5b427c22a9794231ef75709ea673cdc6d9db2da35e16ebaa2c65b16334f7c388",
+  "sha512": "a615bc1842fc533d5ebd5937cdd752f8e55ed8d6ce4d5fea29ac5f1295be66b2cb434fd71eec05fb07fc0498d1106f748d091f1b34b224d2857b925936895201",
+  "entries": 115,
+  "payloadVerifiedAgainstWorkspace": true,
+  "updateFeedsVerified": [
+    "update.json"
+  ],
+  "testHarnessIncluded": false,
+  "reproducibleZipMetadata": true,
+  "textLineEndings": "LF"
+}

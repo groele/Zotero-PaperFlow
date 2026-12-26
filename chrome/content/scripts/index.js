@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.5";
+  var DEFAULT_VERSION = "17.0.7";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -230,7 +230,7 @@
   var getLiteratureCollections = (item) => {
     const target = getLiteratureItem(item);
     if (!target) return [];
-    const collections = [];
+    const collections2 = [];
     try {
       if (typeof target.getCollections === "function") {
         const colIds = target.getCollections();
@@ -247,7 +247,7 @@
               parentID = p.parentID;
               depth++;
             }
-            collections.push({
+            collections2.push({
               id: col.id,
               key: col.key,
               name: col.name,
@@ -258,7 +258,7 @@
       }
     } catch (_) {
     }
-    return collections;
+    return collections2;
   };
   var getLiteratureNotes = (item) => {
     const target = getLiteratureItem(item);
@@ -361,7 +361,7 @@
     const relatedItems = getRelatedItems(target);
     const annotations = getLiteratureAnnotations(target);
     const annotationCount = annotations.length;
-    const collections = getLiteratureCollections(target);
+    const collections2 = getLiteratureCollections(target);
     const notes = getLiteratureNotes(target);
     const notesCount = notes.length;
     return {
@@ -377,7 +377,7 @@
       url,
       abstract,
       tags,
-      collections,
+      collections: collections2,
       citekey,
       bibtex,
       citationApa,
@@ -486,8 +486,8 @@
     const libraryID = target.libraryID || (typeof Zotero !== "undefined" ? Zotero.Libraries?.userLibraryID : 1) || 1;
     const collectionName = "🚀 Zotero PaperFlow 论文管线";
     try {
-      const collections = typeof Zotero !== "undefined" && Zotero.getCollections ? Zotero.getCollections(libraryID) : [];
-      let targetCol = (collections || []).find((c) => c.name === collectionName);
+      const collections2 = typeof Zotero !== "undefined" && Zotero.getCollections ? Zotero.getCollections(libraryID) : [];
+      let targetCol = (collections2 || []).find((c) => c.name === collectionName);
       if (!targetCol && typeof Zotero !== "undefined" && Zotero.Collection) {
         targetCol = new Zotero.Collection();
         targetCol.name = collectionName;
@@ -1398,7 +1398,7 @@
           Zotero.Prefs.registerObserver("extensions.researchflow.", (pref) => {
             const prefix = "extensions.researchflow.";
             const key = pref && pref.startsWith(prefix) ? pref.slice(prefix.length) : pref;
-            if (key) {
+            if (key && !key.startsWith("backup.")) {
               const val = this.getPref(key);
               if (this._cachedData) {
                 if (!this._cachedData.settings) this._cachedData.settings = {};
@@ -1818,7 +1818,7 @@
 
   // src/host/database-storage.ts
   var hostDatabaseStorageMethods = {
-    async searchLibrary(query, limit = 15) {
+    async searchLibrary(query, limit2 = 15) {
       const libraryID = arguments[2] ?? null;
       if (!query || typeof query !== "string") return [];
       const q = query.trim();
@@ -1830,19 +1830,19 @@
           const userLibID = Zotero.Libraries?.userLibraryID || 1;
           const targetLibs = libraryID ? [libraryID] : [userLibID, ...typeof Zotero.Libraries?.getAll === "function" ? Zotero.Libraries.getAll().map((l) => l.libraryID || l.id).filter((id) => id && id !== userLibID) : []];
           for (const targetLib of targetLibs) {
-            if (results.length >= limit) break;
+            if (results.length >= limit2) break;
             try {
               const s = new Zotero.Search();
               s.libraryID = targetLib;
               s.addCondition("quicksearch-titleCreatorYear", "contains", q);
               const ids = await s.search() || [];
-              for (const id of ids.slice(0, limit * 2)) {
+              for (const id of ids.slice(0, limit2 * 2)) {
                 const it = Zotero.Items.get(id);
                 const lit = getLiteratureItem(it);
                 if (lit && !seenKeys.has(lit.key)) {
                   seenKeys.add(lit.key);
                   results.push(serializeLiteratureItem(lit));
-                  if (results.length >= limit) break;
+                  if (results.length >= limit2) break;
                 }
               }
             } catch (_) {
@@ -1880,8 +1880,8 @@
     },
     validateDatabase(data) {
       const isObject = (value) => value && typeof value === "object" && !Array.isArray(value);
-      const collections = this.databaseCollections();
-      if (!isObject(data) || !collections.some((key) => Array.isArray(data[key]))) {
+      const collections2 = this.databaseCollections();
+      if (!isObject(data) || !collections2.some((key) => Array.isArray(data[key]))) {
         throw this.databaseError("invalid-backup");
       }
       if (data.schemaVersion != null && (!Number.isInteger(Number(data.schemaVersion)) || Number(data.schemaVersion) < 1 || Number(data.schemaVersion) > 7)) {
@@ -1899,13 +1899,13 @@
           seen.add(String(id));
         }
       };
-      for (const key of collections) {
+      for (const key of collections2) {
         if (key in data) checkRecords(data[key], key);
       }
       if ("settings" in data && !isObject(data.settings)) throw this.databaseError("invalid-settings");
       if ("deletedEntities" in data) {
         if (!isObject(data.deletedEntities)) throw this.databaseError("invalid-deletions");
-        for (const key of collections) {
+        for (const key of collections2) {
           if (key in data.deletedEntities) checkRecords(data.deletedEntities[key], `deletedEntities.${key}`);
         }
       }
@@ -2129,9 +2129,27 @@
     }
   };
 
+  // src/backup/privacy.ts
+  var privateKey = /^(?:__proto__|constructor|prototype|_github_sha|_webdav_etag|pat|pass|passphrase|credentials?|.*(?:secret|token|password|api[_-]?key|authorization|private[_-]?key))$/i;
+  function portableDatabase(source) {
+    return JSON.parse(JSON.stringify(source ?? {}, (key, value) => {
+      if (privateKey.test(key)) return void 0;
+      if (key === "syncProviders" && value && typeof value === "object") {
+        return JSON.parse(JSON.stringify(value, (field, property) => {
+          if (privateKey.test(field) || /^(?:user|username)$/i.test(field)) return void 0;
+          if (/^url$/i.test(field) && typeof property === "string") {
+            return property.replace(/^(https?:\/\/)[^/]*@/i, "$1").split(/[?#]/, 1)[0];
+          }
+          return property;
+        }));
+      }
+      return value;
+    }));
+  }
+
   // src/host/file-pickers.ts
   var hostFilePickerMethods = {
-    async saveShareImageFile(pngBytes, fileName, language = "en", window2 = null) {
+    async saveShareImageFile(pngBytes, fileName2, language = "en", window2 = null) {
       if (this._shareImageSavePending) return { success: false, error: "An image save is already in progress." };
       this._shareImageSavePending = true;
       try {
@@ -2147,7 +2165,7 @@
         fp.init(win, language === "zh" ? "另存为 Zotero PaperFlow 图片" : "Save Zotero PaperFlow image as", fp.modeSave);
         fp.defaultExtension = "png";
         fp.appendFilter("PNG (*.png)", "*.png");
-        const safeName = String(fileName || "researchflow-journey.png").replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").slice(0, 140).replace(/[. ]+$/g, "");
+        const safeName = String(fileName2 || "researchflow-journey.png").replace(/[<>:"/\\|?*\x00-\x1f]/g, "-").slice(0, 140).replace(/[. ]+$/g, "");
         fp.defaultString = /\.png$/i.test(safeName) ? safeName : `${safeName || "researchflow-journey"}.png`;
         const result = await fp.show();
         if (result !== fp.returnOK && result !== fp.returnReplace) return { success: false, cancelled: true };
@@ -2178,8 +2196,8 @@
         if (res === fp.returnOK || res === fp.returnReplace) {
           const filePath = fp.file;
           const data = await this.loadDatabase();
-          const jsonStr = JSON.stringify(data, null, 2);
-          await IOUtils.writeUTF8(filePath, jsonStr);
+          const jsonStr = JSON.stringify(portableDatabase(data), null, 2);
+          await IOUtils.writeUTF8(filePath, jsonStr, { tmpPath: filePath + ".tmp", flush: true });
           this.showToast(zh ? "导出成功" : "Export Complete", zh ? `数据库已保存至：${filePath}` : `Database saved to: ${filePath}`, "success");
           return { success: true, filePath };
         }
@@ -2237,7 +2255,7 @@
         if (res === fp.returnOK || res === fp.returnReplace) {
           const filePath = fp.file;
           const jsonStr = JSON.stringify(report || {}, null, 2);
-          await IOUtils.writeUTF8(filePath, jsonStr);
+          await IOUtils.writeUTF8(filePath, jsonStr, { tmpPath: filePath + ".tmp", flush: true });
           this.showToast(zh ? "导出成功" : "Export Complete", zh ? `诊断信息已保存至：${filePath}` : `Diagnostics saved to: ${filePath}`, "success");
           return { success: true, filePath };
         }
@@ -2265,6 +2283,546 @@
       return null;
     }
   };
+
+  // src/backup/location.ts
+  function ensure(condition, message = "Invalid backup data") {
+    if (!condition) throw new Error(message);
+  }
+  var winPath = /^[a-z]:[\\/]/i;
+  function compare(path) {
+    const clean = path.replaceAll("\\", "/").replace(/\/+$/, "");
+    return winPath.test(path) ? clean.toLowerCase() : clean;
+  }
+  var reserved = /^(?:nul|prn|aux|con|com\d|lpt\d)(?:\.|$)/i;
+  function checkPart(name) {
+    ensure(name && !/[\\/:*?"<>|\x00-\x1f]|[ .]$/.test(name) && !reserved.test(name), "Unsafe backup path");
+  }
+  function backupPaths(options) {
+    const { plugin, host: { Zotero: z, IOUtils: io, PathUtils: path } } = options;
+    const pref = "extensions.researchflow.backup.resolvedDefault";
+    function local() {
+      const home = path.localProfileDir && compare(path.localProfileDir) !== compare(z.Profile.dir) ? path.localProfileDir : path.parent(z.Profile.dir);
+      return path.join(home, "Zotero Flow");
+    }
+    function defaultPath() {
+      const pinned = z.Prefs?.get(pref, true);
+      if (typeof pinned === "string" && pinned) return pinned;
+      return z.isWin ? "D:\\Zotero Flow" : local();
+    }
+    function directory(root) {
+      return path.join(root.trim() || defaultPath(), plugin);
+    }
+    async function direct(file, type) {
+      const stat = await io.stat(file);
+      ensure(stat.type === type, "Wrong backup entry type");
+      const entry = await io.getFile(file);
+      ensure(!entry.isSymlink(), "Backup links are not allowed");
+      if (winPath.test(file)) {
+        ensure(Number.isFinite(entry.fileSize) && entry.target === entry.path, "Redirected backup entry");
+      }
+      return stat;
+    }
+    async function inspectTree(dir) {
+      const chain = [];
+      let here = dir;
+      while (here && here !== "/" && !/^[a-z]:[\\/]?$/i.test(here)) {
+        ensure(chain.length < 100 && !chain.includes(here));
+        chain.unshift(here);
+        here = path.parent(here);
+      }
+      for (const part of chain) {
+        if (await io.exists(part)) await direct(part, "directory");
+        else {
+          const parent = path.parent(part);
+          if (parent && await io.exists(parent)) {
+            const entries = await io.getChildren(parent);
+            ensure(!entries.some((child) => compare(child) === compare(part)), "Broken link");
+          }
+          break;
+        }
+      }
+    }
+    async function resolve(root) {
+      const pinned = z.Prefs?.get(pref, true);
+      let dir = root.trim() || defaultPath();
+      if (!root && !pinned && z.isWin && !await io.exists("D:\\")) dir = local();
+      ensure(z.isWin ? winPath.test(dir) : /^\/[^/]/.test(dir), "Absolute local folder required");
+      const parts = dir.slice(z.isWin ? 3 : 1).replace(/[\\/]+$/, "").split(/[\\/]/);
+      parts.forEach(checkPart);
+      ensure(!parts.some((p) => /^(?:windows|program files(?: \(x86\))?|storage|snapshots|p-[a-f0-9]{8,32}|(?:meta|bridge|ref|task|atlas|mind|paper|journal|cite|view|tab)flow)$/i.test(p)));
+      const canonical = path.normalize(dir);
+      for (const test of [dir, canonical]) {
+        const dst = compare(test) + "/";
+        for (const source of [z.DataDirectory.dir, z.Profile.dir, ...options.sources()]) {
+          if (!source) continue;
+          const src = compare(path.normalize(source)) + "/";
+          ensure(!dst.startsWith(src) && !src.startsWith(dst), "Backup folder overlaps working data");
+        }
+        await inspectTree(test);
+      }
+      return canonical;
+    }
+    async function validateRoot(root) {
+      const dir = await resolve(root);
+      const target = directory(dir);
+      await inspectTree(target);
+      await io.makeDirectory(target, { createAncestors: true, ignoreExisting: true, permissions: 448 });
+      await inspectTree(target);
+      const probe = path.join(target, ".check-" + nonce());
+      await io.makeDirectory(probe, { ignoreExisting: false, permissions: 448 });
+      await io.remove(probe, { recursive: true });
+      if (!root && !z.Prefs?.get(pref, true)) z.Prefs?.set(pref, dir, true);
+      return dir;
+    }
+    const windowForCrypto = () => z.getMainWindow();
+    function nonce() {
+      const host = windowForCrypto();
+      const bytes = host.crypto.getRandomValues(new host.Uint8Array(8));
+      return hex(bytes);
+    }
+    function hex(bytes) {
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    async function digest(text) {
+      const host = windowForCrypto();
+      const bytes = new host.TextEncoder().encode(text);
+      return { bytes: bytes.length, sha256: hex(new Uint8Array(await host.crypto.subtle.digest("SHA-256", bytes))) };
+    }
+    async function profile() {
+      const key = [options.addonId, compare(z.Profile.dir), compare(z.DataDirectory.dir)].join("\n");
+      return "p-" + (await digest(key)).sha256.slice(0, 32);
+    }
+    return { directory, resolve, validateRoot, direct, inspectTree, profile, digest, nonce };
+  }
+
+  // src/backup/snapshots.ts
+  var validId = /^\d{8}T\d{6}Z-[a-f0-9]{16}$/;
+  var format = "zotero-flow-snapshot";
+  var limit = 128 * 1024 * 1024;
+  var own = (value, keys) => Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+  function relatives(names) {
+    ensure(names.length && names.length <= 1024);
+    const seen = /* @__PURE__ */ new Set();
+    for (const name of names) {
+      ensure(/^(?:[a-z0-9_-]+\/){0,3}[a-z0-9_-]+\.json$/i.test(name));
+      name.split("/").forEach(checkPart);
+      ensure(!seen.has(name.toLowerCase()));
+      seen.add(name.toLowerCase());
+    }
+  }
+  function createBackup(options) {
+    const { host: { IOUtils: io, PathUtils: path }, addonId: addonId2, plugin, version: version2 } = options;
+    const locations = backupPaths(options);
+    const { directory, validateRoot, direct, inspectTree, digest } = locations;
+    const join = (...names) => path.join(...names);
+    const child = (dir, name) => join(dir, "data", ...name.split("/"));
+    const folders = async (root) => {
+      const profile = await locations.profile();
+      const snapshots = join(directory(await locations.resolve(root)), "backups", profile, "snapshots");
+      await inspectTree(snapshots);
+      return { snapshots, profile };
+    };
+    async function ids(snapshots) {
+      if (!await io.exists(snapshots)) return [];
+      const children = await io.getChildren(snapshots);
+      return children.map((file) => path.filename(file)).filter((id) => validId.test(id)).sort().reverse();
+    }
+    async function list(root) {
+      const { snapshots, profile } = await folders(root);
+      const names = await ids(snapshots);
+      const dates = /* @__PURE__ */ new Map();
+      for (let i = 0; i < names.length; i++) {
+        const id = names[i];
+        const stamp = id.slice(0, 15);
+        if (![names[i - 1], names[i + 1]].some((other) => other?.startsWith(stamp))) continue;
+        const entry = await inspect(join(snapshots, id), profile, id).catch(() => null);
+        dates.set(id, entry?.m.createdAt || "");
+      }
+      return names.sort((a, b) => b.slice(0, 15).localeCompare(a.slice(0, 15)) || (dates.get(b) || "").localeCompare(dates.get(a) || ""));
+    }
+    async function metadata(dir, profile, id) {
+      ensure(validId.test(id));
+      await inspectTree(dir);
+      const meta = join(dir, "manifest.json");
+      ensure((await direct(meta, "regular")).size <= 512 * 1024);
+      const m = JSON.parse(await io.readUTF8(meta));
+      ensure(own(m, ["format", "schema", "plugin", "addonId", "pluginVersion", "profile", "snapshot", "createdAt", "kind", "files"]));
+      ensure(m.format === format && m.schema === 1 && m.plugin === plugin && m.addonId === addonId2 && m.profile === profile && m.snapshot === id && Array.isArray(m.files) && ["auto", "manual", "pre-restore"].includes(m.kind) && typeof m.pluginVersion === "string" && typeof m.createdAt === "string" && new Date(m.createdAt).toISOString() === m.createdAt);
+      ensure(m.files.length === 1 && m.files[0].path === "researchflow-data.json");
+      ensure(m.createdAt.slice(0, 19).replace(/[-:]/g, "") === id.slice(0, 15));
+      relatives(m.files.map((f) => f.path));
+      let total = 0;
+      for (const f of m.files) {
+        ensure(own(f, ["path", "bytes", "sha256"]) && Number.isSafeInteger(f.bytes) && f.bytes > 0);
+        ensure(typeof f.sha256 === "string" && /^[a-f0-9]{64}$/.test(f.sha256));
+        total += f.bytes;
+        ensure(total <= limit, "Backup too large");
+      }
+      return m;
+    }
+    async function inspect(dir, profile, id) {
+      const m = await metadata(dir, profile, id);
+      await inventory(dir, m);
+      const data = {};
+      for (const f of m.files) {
+        const file = child(dir, f.path);
+        await inspectTree(path.parent(file));
+        ensure((await direct(file, "regular")).size === f.bytes);
+        const text = await io.readUTF8(file);
+        const info = await digest(text);
+        ensure(info.bytes === f.bytes && info.sha256 === f.sha256, "Backup checksum mismatch");
+        JSON.parse(text);
+        data[f.path] = text;
+      }
+      return { data, m };
+    }
+    async function read(root, id) {
+      ensure(validId.test(id));
+      const { snapshots, profile } = await folders(root);
+      return (await inspect(join(snapshots, id), profile, id)).data;
+    }
+    async function inventory(dir, m) {
+      const dirs = /* @__PURE__ */ new Set([dir]);
+      const files = [join(dir, "manifest.json")];
+      for (const f of m.files) {
+        const name = child(dir, f.path);
+        files.push(name);
+        let d = path.parent(name);
+        while (d !== dir) {
+          ensure(d && dirs.size < 4096 && d.length > dir.length);
+          dirs.add(d);
+          d = path.parent(d);
+        }
+      }
+      const expected = /* @__PURE__ */ new Set([...files, ...dirs]);
+      expected.delete(dir);
+      for (const d of [...dirs].sort((a, b) => a.length - b.length)) {
+        await direct(d, "directory");
+        for (const item of await io.getChildren(d)) ensure(expected.delete(item));
+      }
+      ensure(expected.size === 0);
+      return { dirs, files };
+    }
+    async function prune(dir, m) {
+      const { dirs, files } = await inventory(dir, m);
+      const current = await metadata(dir, m.profile, m.snapshot);
+      ensure(current.kind === "auto" && JSON.stringify(current) === JSON.stringify(m));
+      const retiring = join(path.parent(dir), ".retired-" + m.snapshot);
+      await io.move(dir, retiring, { noOverwrite: true });
+      const relocated = (p) => retiring + p.slice(dir.length);
+      for (const file of files) await io.remove(relocated(file));
+      for (const folder of [...dirs].sort((a, b) => b.length - a.length)) await io.remove(relocated(folder));
+    }
+    async function rotate(snapshots, profile, keep) {
+      const valid = [];
+      const existing = await ids(snapshots);
+      if (existing.length <= keep) return;
+      for (const id of existing) {
+        const dir = join(snapshots, id);
+        let parsed;
+        try {
+          parsed = await metadata(dir, profile, id);
+        } catch {
+          continue;
+        }
+        if (parsed.kind === "auto")
+          valid.push({ dir, m: parsed });
+      }
+      valid.sort((a, b) => b.m.createdAt.localeCompare(a.m.createdAt));
+      let verified = 0;
+      for (const item of valid) {
+        const checked = await inspect(item.dir, profile, item.m.snapshot).catch(() => void 0);
+        if (checked?.m.kind === "auto" && ++verified > keep)
+          await prune(item.dir, checked.m);
+      }
+    }
+    async function write(root, files, kind, keep) {
+      ensure(Number.isInteger(keep) && keep >= 1 && keep <= 1e3);
+      const names = Object.keys(files).sort();
+      relatives(names);
+      const signatures = [];
+      let total = 0;
+      for (const name of names) {
+        ensure(typeof files[name] === "string");
+        JSON.parse(files[name]);
+        const info = await digest(files[name]);
+        total += info.bytes;
+        ensure(total <= limit);
+        signatures.push({ path: name, ...info });
+      }
+      const effective = await validateRoot(root);
+      const { snapshots, profile } = await folders(effective);
+      await io.makeDirectory(snapshots, { createAncestors: true, ignoreExisting: true, permissions: 448 });
+      await inspectTree(snapshots);
+      if (kind === "auto") {
+        let newest;
+        for (const id2 of await ids(snapshots)) {
+          if (newest && newest.snapshot.slice(0, 15) !== id2.slice(0, 15)) break;
+          const m = await metadata(join(snapshots, id2), profile, id2).catch(() => void 0);
+          if (m && m.kind !== "pre-restore" && (!newest || newest.createdAt < m.createdAt)) newest = m;
+        }
+        if (newest && JSON.stringify(newest.files) === JSON.stringify(signatures)) {
+          const dir2 = join(snapshots, newest.snapshot);
+          const verified = await inspect(dir2, profile, newest.snapshot).catch(() => void 0);
+          if (verified && JSON.stringify(verified.m.files) === JSON.stringify(signatures)) return dir2;
+        }
+      }
+      const createdAt = (/* @__PURE__ */ new Date()).toISOString();
+      const id = createdAt.slice(0, 19).replace(/[-:]/g, "") + "Z-" + locations.nonce();
+      const dir = join(snapshots, ".pending-" + id);
+      const dest = join(snapshots, id);
+      const manifest = {
+        format,
+        schema: 1,
+        plugin,
+        addonId: addonId2,
+        pluginVersion: version2,
+        profile,
+        snapshot: id,
+        createdAt,
+        kind,
+        files: signatures
+      };
+      await io.makeDirectory(dir, { ignoreExisting: false, permissions: 448 });
+      for (const name of names) {
+        const file = child(dir, name);
+        await io.makeDirectory(path.parent(file), { createAncestors: true, ignoreExisting: true, permissions: 448 });
+        await io.writeUTF8(file, files[name], { mode: "create", flush: true });
+      }
+      await io.writeUTF8(join(dir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", { mode: "create", flush: true });
+      await inspect(dir, profile, id);
+      await io.move(dir, dest, { noOverwrite: true });
+      await inspect(dest, profile, id);
+      if (kind === "auto") await rotate(snapshots, profile, Math.max(2, keep));
+      return dest;
+    }
+    let pending = Promise.resolve();
+    function save(root, files, kind, keep) {
+      const captured = { ...files };
+      const result = pending.then(() => write(root, captured, kind, keep));
+      pending = result.then(() => {
+      }, () => {
+      });
+      return result;
+    }
+    return { directory, validateRoot, list, read, save };
+  }
+
+  // src/backup/service.ts
+  var fileName = "researchflow-data.json";
+  var collections = ["researchAreas", "projects", "researchRecords", "manuscripts", "submissions", "tasks"];
+  var forbidden = (k) => privateKey.test(k) || /^(settings|syncProviders)$/i.test(k);
+  var own2 = (record, fields) => Object.keys(record).length === fields.length && fields.every((field) => Object.hasOwn(record, field));
+  function validatePolicy(p) {
+    ensure(typeof p.auto === "boolean" && typeof p.root === "string" && p.root === p.root.trim());
+    ensure(Number.isInteger(p.hours) && p.hours >= 1 && p.hours <= 168);
+    ensure(Number.isInteger(p.keep) && p.keep >= 2 && p.keep <= 100);
+  }
+  function archiveData(database) {
+    const data = { schemaVersion: Number(database.schemaVersion ?? 7) };
+    for (const key of collections) data[key] = database[key] ?? [];
+    data.deletedEntities = Object.fromEntries(collections.map((k) => [k, database.deletedEntities?.[k] ?? []]));
+    return JSON.stringify(data, (k, v) => forbidden(k) ? void 0 : v);
+  }
+  function parseArchive(raw, validate) {
+    const data = JSON.parse(raw, (key, value) => {
+      ensure(!forbidden(key));
+      return value;
+    });
+    ensure(own2(data, ["schemaVersion", ...collections, "deletedEntities"]));
+    ensure(Number.isSafeInteger(data.schemaVersion) && own2(data.deletedEntities, collections));
+    validate(data);
+    return data;
+  }
+  function localBackups(db, host) {
+    const { Zotero: z, IOUtils: io, PathUtils: paths } = host;
+    const options = {
+      host,
+      addonId: ADDON_ID,
+      plugin: "PaperFlow",
+      version: db.version,
+      sources: () => [db.getDataFilePath(), db.getBackupFilePath()]
+    };
+    const core = createBackup(options);
+    const { digest, nonce, direct, resolve } = backupPaths(options);
+    const key = (k) => PREF_PREFIX + "backup." + k;
+    const get = (k) => z.Prefs.get(key(k), true);
+    const set = (k, v) => z.Prefs.set(key(k), v, true);
+    const validate = (data) => db.validateDatabase(data);
+    function settings() {
+      const cfg = JSON.parse(get("policy") || "{}");
+      const policy = {
+        root: cfg.root ?? "",
+        hours: cfg.hours ?? 24,
+        keep: cfg.keep ?? 11,
+        auto: z.Prefs.get(PREF_PREFIX + "autoBackupOnSave", true) ?? true
+      };
+      validatePolicy(policy);
+      return policy;
+    }
+    let stopped = false;
+    let timer;
+    let busy;
+    async function run(job) {
+      ensure(!busy && !stopped);
+      try {
+        const work = job();
+        busy = work;
+        return await work;
+      } finally {
+        busy = void 0;
+      }
+    }
+    async function configure(value) {
+      return run(async () => {
+        validatePolicy(value);
+        const { auto, root, hours, keep } = value;
+        const changed = root !== settings().root;
+        if (changed) await core.validateRoot(root);
+        ensure(!stopped);
+        if (changed) set("last", "");
+        set("policy", JSON.stringify({ root, hours, keep }));
+        z.Prefs.set(PREF_PREFIX + "autoBackupOnSave", auto, true);
+      });
+    }
+    async function readCurrent() {
+      const file = db.getDataFilePath();
+      ensure((await direct(file, "regular")).size <= 128 * 1024 * 1024);
+      const raw = await io.readUTF8(file);
+      const disk = (await digest(raw)).sha256;
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        return { raw, disk, data: null };
+      }
+      validate(data);
+      return { raw, disk, data };
+    }
+    async function save(auto = false) {
+      return run(async () => {
+        const p = settings();
+        const time = Date.now();
+        const last = Number(get("last"));
+        if (auto && (!p.auto || time >= last && time - last < p.hours * 36e5)) return;
+        const { data } = await db.enqueueDatabaseOperation(readCurrent);
+        ensure(data && !stopped);
+        const payload = archiveData(data);
+        parseArchive(payload, validate);
+        await core.save(p.root, { [fileName]: payload }, auto ? "auto" : "manual", p.keep);
+        set("last", String(time));
+        set("status", "saved");
+      });
+    }
+    async function verify(id) {
+      return run(async () => {
+        const root = await resolve(settings().root);
+        const raw = (await core.read(root, id))[fileName];
+        const data = parseArchive(raw, validate);
+        const current = await db.enqueueDatabaseOperation(readCurrent);
+        return {
+          root,
+          id,
+          payload: (await digest(raw)).sha256,
+          disk: current.disk,
+          damaged: !current.data,
+          count: data.manuscripts.length
+        };
+      });
+    }
+    async function restore(receipt, confirm) {
+      return run(async () => {
+        const p = settings();
+        const root = await resolve(p.root);
+        ensure(receipt.root === root);
+        const raw = (await core.read(root, receipt.id))[fileName];
+        ensure((await digest(raw)).sha256 === receipt.payload);
+        const incoming = parseArchive(raw, validate);
+        if (stopped || !confirm()) return false;
+        return db.enqueueDatabaseOperation(async () => {
+          const before = await readCurrent();
+          ensure(!stopped && before.disk === receipt.disk);
+          const path = db.getBackupFilePath() + ".before-restore-" + nonce();
+          await io.writeUTF8(path, before.raw, { mode: "create", flush: true });
+          ensure(await io.readUTF8(path) === before.raw);
+          if (before.data) {
+            await core.save(root, { [fileName]: archiveData(before.data) }, "pre-restore", p.keep);
+          }
+          const next = { ...before.data, ...incoming };
+          next.settings = db.getSyncedSettingsFromPrefs(before.data?.settings ?? {});
+          const rev = Math.max(Number(db._cachedData?.revision) || 0, Number(before.data?.revision) || 0);
+          ensure(Number.isSafeInteger(rev) && rev >= 0 && rev < Number.MAX_SAFE_INTEGER);
+          next.revision = rev + 1;
+          next.lastUpdated = Date.now();
+          next.updatedAt = new Date(next.lastUpdated).toISOString();
+          validate(next);
+          ensure(root === await resolve(settings().root));
+          const file = db.getDataFilePath();
+          const serialized = JSON.stringify(next, null, 2);
+          const stage = file + ".restore-" + nonce();
+          await io.writeUTF8(stage, serialized, { mode: "create", flush: true });
+          try {
+            ensure(await io.readUTF8(stage) === serialized);
+            ensure((await readCurrent()).disk === before.disk && !stopped);
+            await io.move(stage, file, { noOverwrite: false });
+          } catch (error) {
+            await io.remove(stage, { ignoreAbsent: true }).catch(() => {
+            });
+            throw error;
+          }
+          db._cachedData = null;
+          db._databaseHistory?.clear();
+          db._recoveryTokens?.clear();
+          ensure(await io.readUTF8(file) === serialized);
+          db._cachedData = db.cloneDatabase(next);
+          db.rememberDatabaseSnapshot(next);
+          db.notifyDataChanged();
+          set("status", "restored");
+          set("last", "");
+          return true;
+        });
+      });
+    }
+    async function tick() {
+      try {
+        if (!stopped && !busy) await save(true);
+      } catch {
+        if (!stopped) {
+          try {
+            set("status", "failed");
+          } catch {
+            z.logError?.("PaperFlow backup unavailable");
+          }
+        }
+      } finally {
+        if (!stopped) timer = setTimeout(() => void tick(), 15 * 6e4);
+      }
+    }
+    return {
+      settings,
+      configure,
+      verify,
+      restore,
+      save,
+      status: () => get("status"),
+      async directory() {
+        return core.directory(await resolve(settings().root));
+      },
+      list: () => core.list(settings().root),
+      async reveal() {
+        await z.launchFile(core.directory(await core.validateRoot(settings().root)));
+      },
+      start() {
+        if (!stopped && !timer) timer = setTimeout(() => void tick(), 15e3);
+      },
+      async stop() {
+        stopped = true;
+        clearTimeout(timer);
+        await busy?.catch(() => {
+        });
+      }
+    };
+  }
 
   // src/host/message-handler.ts
   function createHostMessageHandler(host, window2) {
@@ -2536,7 +3094,15 @@
     },
     async init() {
       Zotero.log?.("[PaperFlow] Initializing host runtime...");
-      await this.loadDatabase();
+      try {
+        await this.loadDatabase();
+      } catch (error) {
+        Zotero.logError?.(error);
+      }
+      if (!this._disposed && typeof IOUtils !== "undefined" && typeof IOUtils.getFile === "function" && Zotero.Profile?.dir) {
+        this.backups = localBackups(this, { Zotero, IOUtils, PathUtils });
+        this.backups.start();
+      }
       this.initNotifier();
       this.initPrefObserver();
       this.registerMenus();
@@ -2591,11 +3157,6 @@
           } catch (_) {
           }
           this.itemPaneSectionID = null;
-        } else if (typeof Zotero.ItemPaneManager?.unregisterSection === "function") {
-          try {
-            Zotero.ItemPaneManager.unregisterSection("researchflow-item-pane");
-          } catch (_) {
-          }
         }
       }
     },
@@ -3002,8 +3563,8 @@
     },
     getZoteroCollections(libraryID = null) {
       const targetLibID = libraryID || Zotero.Libraries?.userLibraryID || 1;
-      const collections = Zotero.Collections?.getByLibrary?.(targetLibID) || [];
-      return collections.map((col) => {
+      const collections2 = Zotero.Collections?.getByLibrary?.(targetLibID) || [];
+      return collections2.map((col) => {
         let itemKeys = [];
         try {
           const childIds = typeof col.getChildItems === "function" ? col.getChildItems(true) : [];
@@ -3265,6 +3826,7 @@
   var hostShutdownMethods = {
     async shutdown() {
       this._disposed = true;
+      const stoppingBackups = this.backups?.stop();
       for (const win of this._standaloneWindows || []) {
         try {
           win.close();
@@ -3304,7 +3866,7 @@
         });
       }
       injectedElements.clear();
-      const pendingQueues = [this._saveQueue, this._uiStateQueue].filter(Boolean);
+      const pendingQueues = [stoppingBackups, this._saveQueue, this._uiStateQueue].filter(Boolean);
       if (pendingQueues.length) {
         try {
           await Promise.allSettled(pendingQueues);

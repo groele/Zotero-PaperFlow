@@ -31,6 +31,24 @@ export function escapeIcsText(str: any): string {
     .replace(/\r?\n/g, '\\n');
 }
 
+// Submission rounds and review rounds are different. A transfer creates a
+// new submission, whereas R2 comments can arrive on the same submission.
+function deadlineIdentity(sub: any): string {
+  const positive = (n: unknown) => Number.isSafeInteger(Number(n)) && Number(n) > 0 ? Number(n) : 0;
+  const round = positive(sub.round ?? sub.roundIndex) || 1;
+  let review = positive(sub.revisionRound ?? sub.reviewRound);
+  if (!review) {
+    for (const node of Array.isArray(sub.timelineNodes) ? sub.timelineNodes : []) {
+      const key = /^r(\d+)_comments$/.exec(node?.key || '');
+      if (key && (node.completeDate || node.dueDate || node.status === 'active' || node.status === 'completed')) {
+        review = Math.max(review, positive(key[1]));
+      }
+    }
+  }
+  // Guard the UID line against line breaks and separators in imported IDs.
+  return `paperflow-${encodeURIComponent(String(sub.id))}-s${round}-r${review || 1}@zoteroflow`;
+}
+
 export function generateSubmissionCalendarFeed(submissions: any, manuscripts: any[] = [], options: any = {}): string {
   const subs = Array.isArray(submissions) ? submissions : [submissions].filter(Boolean);
   const nowStamp = formatIcsDateTime(new Date());
@@ -63,7 +81,7 @@ export function generateSubmissionCalendarFeed(submissions: any, manuscripts: an
     const commentsCount = reviewRows.length;
     const answeredCount = reviewRows.filter((r: any) => (r.response || '').trim()).length;
 
-    const uid = `paperflow-${sub.id}-${startDate}@zoteroflow`;
+    const uid = deadlineIdentity(sub);
     const summary = `[PaperFlow 修回截止] ${journal}: ${paperTitle}`;
 
     const desc = `手稿: ${paperTitle}\n` +

@@ -1,6 +1,6 @@
 {
   "name": "zotero-paperflow",
-  "version": "17.0.5",
+  "version": "17.0.7",
   "description": "Manage manuscripts, submission rounds, and review responses. Part of Zotero Flow.",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -9,7 +9,7 @@
     "build:bundle": "node scripts/build-source.mjs",
     "build:xpi": "node scripts/package-xpi.mjs --update-feeds",
     "build": "npm run typecheck && npm run guard && npm run build:bundle && npm run build:xpi",
-    "test:unit": "node --test tests/*.test.js",
+    "test:unit": "node --test tests/*.test.js && node scripts/test-snapshot-integrity.cjs",
     "test:package": "node scripts/package-xpi.mjs --test",
     "test:tags": "node scripts/release-tags.mjs --self-test",
     "test": "npm run typecheck && npm run guard && npm run build:bundle && npm run test:unit && npm run test:package && npm run test:tags"

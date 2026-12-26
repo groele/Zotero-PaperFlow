@@ -3,9 +3,9 @@
     "zotero-paperflow@groele.org": {
       "updates": [
         {
-          "version": "17.0.5",
-          "update_link": "https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.5/zotero-paperflow-17.0.5.xpi",
-          "update_hash": "sha512:014a02d2cce86143a8d1c9377bc6bae23e5d3e05efc6498be51a6b11a95eefdd899532a1228e957624349acbfb1a54d815eaf527dacf477ce7375f4cef162a88",
+          "version": "17.0.7",
+          "update_link": "https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi",
+          "update_hash": "sha512:a615bc1842fc533d5ebd5937cdd752f8e55ed8d6ce4d5fea29ac5f1295be66b2cb434fd71eec05fb07fc0498d1106f748d091f1b34b224d2857b925936895201",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",
@@ -18,9 +18,9 @@
     "researchflow@groele.org": {
       "updates": [
         {
-          "version": "17.0.5",
-          "update_link": "https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.5/zotero-paperflow-17.0.5.xpi",
-          "update_hash": "sha512:014a02d2cce86143a8d1c9377bc6bae23e5d3e05efc6498be51a6b11a95eefdd899532a1228e957624349acbfb1a54d815eaf527dacf477ce7375f4cef162a88",
+          "version": "17.0.7",
+          "update_link": "https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.7/zotero-paperflow-17.0.7.xpi",
+          "update_hash": "sha512:a615bc1842fc533d5ebd5937cdd752f8e55ed8d6ce4d5fea29ac5f1295be66b2cb434fd71eec05fb07fc0498d1106f748d091f1b34b224d2857b925936895201",
           "applications": {
             "zotero": {
               "strict_min_version": "10.0",

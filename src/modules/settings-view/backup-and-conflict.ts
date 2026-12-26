@@ -1,3 +1,4 @@
+import { portableDatabase } from '../../backup/privacy.js';
 /**
  * Zotero PaperFlow - Database Export, Import Backup & Conflict Recovery UI
  */
@@ -21,17 +22,7 @@ declare function renderSubmissions(): void;
 declare function renderSettings(): Promise<void>;
 
 export function stripCredentialsForExport(sourceDb: any): any {
-  const clone = JSON.parse(JSON.stringify(sourceDb || {}));
-  const sp = clone.settings?.syncProviders;
-  if (sp) {
-    if (sp.webdavConfig) delete sp.webdavConfig.pass;
-    if (sp.githubConfig) delete sp.githubConfig.pat;
-    if (sp.metadata?.config) {
-      delete sp.metadata.config.pass;
-      delete sp.metadata.config.pat;
-    }
-  }
-  return clone;
+  return portableDatabase(sourceDb);
 }
 
 export function buildPrivacySafeDiagnostics(sourceDb: any): any {
@@ -40,7 +31,7 @@ export function buildPrivacySafeDiagnostics(sourceDb: any): any {
   const deletedCount = (key: string) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
   return {
     app: 'Zotero PaperFlow',
-    version: '17.0.5',
+    version: '17.0.7',
     exportedAt: new Date().toISOString(),
     environment: {
       language: currentLanguage,

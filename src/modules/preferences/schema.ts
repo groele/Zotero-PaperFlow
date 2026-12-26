@@ -29,7 +29,8 @@ export const DEFAULTS = {
 
   // 模块 4: 数据存储与多云同步
   autoSync: true,
-  autoBackupOnSave: true,
+  'autoBackupOnSave': true,
+  'backup.policy': '',
   importMode: 'merge'
 };
 
@@ -216,14 +217,6 @@ export const FIELDS: Record<string, any[]> = {
       desc: '每次编辑卡片、填写审稿回复后自动进行原子写入，确保无惧异常断电或关闭。',
       l10nLabel: 'researchflow-pref-field-auto-sync-label',
       l10nDesc: 'researchflow-pref-field-auto-sync-desc',
-      type: 'check'
-    },
-    {
-      key: 'autoBackupOnSave',
-      label: '保存时自动生成安全快照 (Backup Snapshot)',
-      desc: '在 Zotero 数据目录维护多历史副本，供随时灾备还原与多端冲突检测。',
-      l10nLabel: 'researchflow-pref-field-auto-backup-on-save-label',
-      l10nDesc: 'researchflow-pref-field-auto-backup-on-save-desc',
       type: 'check'
     },
     {

@@ -1,3 +1,4 @@
+import { portableDatabase } from '../backup/privacy.js';
 /**
  * Zotero PaperFlow - Host File Pickers & Exporters
  */
@@ -59,8 +60,8 @@ export const hostFilePickerMethods = {
       if (res === fp.returnOK || res === fp.returnReplace) {
         const filePath = fp.file;
         const data = await this.loadDatabase();
-        const jsonStr = JSON.stringify(data, null, 2);
-        await IOUtils.writeUTF8(filePath, jsonStr);
+        const jsonStr = JSON.stringify(portableDatabase(data), null, 2);
+        await IOUtils.writeUTF8(filePath, jsonStr, { tmpPath: filePath + '.tmp', flush: true });
         this.showToast(zh ? '导出成功' : 'Export Complete', zh ? `数据库已保存至：${filePath}` : `Database saved to: ${filePath}`, 'success');
         return { success: true, filePath };
       }
@@ -122,7 +123,7 @@ export const hostFilePickerMethods = {
       if (res === fp.returnOK || res === fp.returnReplace) {
         const filePath = fp.file;
         const jsonStr = JSON.stringify(report || {}, null, 2);
-        await IOUtils.writeUTF8(filePath, jsonStr);
+        await IOUtils.writeUTF8(filePath, jsonStr, { tmpPath: filePath + '.tmp', flush: true });
         this.showToast(zh ? '导出成功' : 'Export Complete', zh ? `诊断信息已保存至：${filePath}` : `Diagnostics saved to: ${filePath}`, 'success');
         return { success: true, filePath };
       }

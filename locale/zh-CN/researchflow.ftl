@@ -178,11 +178,35 @@ researchflow-pref-field-enable-acceptance-celebration-desc = 当稿件或投稿�
 researchflow-pref-field-auto-sync-label = 本地科研数据保存后自动执行云端同步
 researchflow-pref-field-auto-sync-desc = 在已配置有效 WebDAV 或 GitHub 私有仓库凭据的前提下，本地每次保存后自动在后台静默发起远端同步。
 
-researchflow-pref-field-auto-backup-on-save-label = 本地科研数据保存时自动轮转生成安全灾备快照
-researchflow-pref-field-auto-backup-on-save-desc = 本地每次提交保存时，自动在 Zotero 数据目录维护多份滚动版本历史快照，防止断电等意外导致数据损坏。
 
 researchflow-pref-field-import-mode-label = 外部备份导入默认策略
 researchflow-pref-field-import-mode-desc = 从 JSON 备份文件恢复数据时采用的合并机制。
 researchflow-pref-opt-import-mode-merge = 🔀 增量安全合并 (按更新时间戳保留更新记录，保留现有独有手稿)
 researchflow-pref-opt-import-mode-overwrite = ⚠️ 完全覆盖模式 (清空当前全部手稿与投稿记录，严格以导入文件为准)
 
+researchflow-local-data = 数据存储与备份
+researchflow-local-data-help = 备份研究方向、项目、研究记录、手稿、投稿、审稿回复和任务。设置、服务凭据和冲突草稿不进入这些快照。
+researchflow-local-flow-recovery = 恢复将替换当前业务记录，先保存本地副本。现有设置和冲突草稿保留。
+researchflow-local-apply = 恢复备份…
+researchflow-local-empty = 当前配置还没有备份
+researchflow-local-ready = 选择记录并校验后才能恢复。
+researchflow-local-verified = 校验通过。恢复前会再次检查当前数据是否变化。
+researchflow-local-saved = 备份已保存并校验。
+researchflow-local-damaged = 备份校验通过。当前数据库无法解析，恢复前将另存原始文件。
+researchflow-local-restored = 已恢复，原始文件已另存。
+researchflow-local-failed = 操作失败。请检查备份目录、文件权限和数据是否有变化，再刷新并重新校验。
+researchflow-local-range = 请输入 1–168 小时、2–100 份之间的整数。
+researchflow-local-confirm = 确定用包含 { $count } 份手稿的备份替换当前科研记录吗？请先保存工作台中的编辑。恢复前会另存原始文件。
+researchflow-local-backup = 立即备份
+researchflow-local-choose = 选择目录…
+researchflow-local-default = 使用默认目录
+researchflow-local-reveal = 打开目录
+researchflow-local-auto = 自动备份
+researchflow-local-period = 检查间隔（小时）
+researchflow-local-keep = 保留份数
+researchflow-local-history = 备份记录
+researchflow-local-verify = 校验备份
+researchflow-local-location = 备份位置
+researchflow-local-refresh = 刷新
+researchflow-local-flow-safety = 备份为本地明文。更换目录不会移动原文件。
+researchflow-local-flow-policy = 仅在数据变化时自动备份。手动备份和恢复前副本会一直保留。

@@ -1718,6 +1718,20 @@
     if (!str) return "";
     return String(str).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
   }
+  function deadlineIdentity(sub) {
+    const positive = (n) => Number.isSafeInteger(Number(n)) && Number(n) > 0 ? Number(n) : 0;
+    const round = positive(sub.round ?? sub.roundIndex) || 1;
+    let review = positive(sub.revisionRound ?? sub.reviewRound);
+    if (!review) {
+      for (const node of Array.isArray(sub.timelineNodes) ? sub.timelineNodes : []) {
+        const key = /^r(\d+)_comments$/.exec(node?.key || "");
+        if (key && (node.completeDate || node.dueDate || node.status === "active" || node.status === "completed")) {
+          review = Math.max(review, positive(key[1]));
+        }
+      }
+    }
+    return `paperflow-${encodeURIComponent(String(sub.id))}-s${round}-r${review || 1}@zoteroflow`;
+  }
   function generateSubmissionCalendarFeed(submissions, manuscripts = [], options = {}) {
     const subs = Array.isArray(submissions) ? submissions : [submissions].filter(Boolean);
     const nowStamp = formatIcsDateTime(/* @__PURE__ */ new Date());
@@ -1744,7 +1758,7 @@
       const reviewRows = typeof getSubmissionReviewMatrixRows === "function" ? getSubmissionReviewMatrixRows(sub) : sub.reviewMatrix || [];
       const commentsCount = reviewRows.length;
       const answeredCount = reviewRows.filter((r) => (r.response || "").trim()).length;
-      const uid = `paperflow-${sub.id}-${startDate}@zoteroflow`;
+      const uid = deadlineIdentity(sub);
       const summary = `[PaperFlow 修回截止] ${journal}: ${paperTitle}`;
       const desc = `手稿: ${paperTitle}
 目标期刊: ${journal}

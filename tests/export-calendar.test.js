@@ -171,7 +171,7 @@ test('generateSubmissionCalendarFeed produces valid RFC 5545 iCalendar stream wi
   assert.ok(ics.includes('PRODID:-//Zotero Flow//Zotero PaperFlow//EN'));
   assert.ok(ics.includes('X-WR-CALNAME:PaperFlow Deadlines'));
   assert.ok(ics.includes('BEGIN:VEVENT'));
-  assert.ok(ics.includes('UID:paperflow-sub_test_001-20261120@zoteroflow'));
+  assert.ok(ics.includes('UID:paperflow-sub_test_001-s1-r1@zoteroflow'));
   assert.ok(ics.includes('DTSTART;VALUE=DATE:20261120'));
   assert.ok(ics.includes('SUMMARY:[PaperFlow 修回截止] Nature Communications: High-Performance 2D Heterostructures for Neuromorphic Computing'));
   assert.ok(ics.includes('LOCATION:Nature Communications'));
@@ -184,4 +184,18 @@ test('generateSubmissionCalendarFeed produces valid RFC 5545 iCalendar stream wi
   assert.ok(ics.includes('BEGIN:VALARM\r\nTRIGGER:-P1D'));
   assert.ok(ics.endsWith('END:VCALENDAR'));
 });
-
+
+
+test('deadline extension keeps the event identity but a new round gets its own UID', () => {
+  const generate = setupTestSandbox().RFCalendar.generateSubmissionCalendarFeed;
+  const uid = sub => generate({id:'A',revisionDueDate:'2027-01-10', ...sub}).match(/^UID:(.+)$/m)[1];
+  const initial = uid({});
+  assert.equal(uid({revisionDueDate:'2027-02-21'}), initial);
+  assert.notEqual(uid({round:2}), initial);
+  assert.equal(uid({roundIndex:2}), uid({round:2}));
+  assert.equal(uid({timelineNodes:[{key:'r2_comments',status:'pending'}]}), initial);
+  assert.notEqual(uid({timelineNodes:[{key:'r2_comments',completeDate:'2027-01-09'}]}), initial);
+  assert.equal(uid({reviewRound:2}), uid({timelineNodes:[{key:'r2_comments',status:'active'}]}));
+  assert.notEqual(uid({id:'B'}), initial);
+  assert.match(uid({id:'A\r\nUID:new'}), /%0D%0AUID%3Anew/);
+});

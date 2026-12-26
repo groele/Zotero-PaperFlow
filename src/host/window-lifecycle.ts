@@ -1,6 +1,7 @@
 /**
  * Zotero PaperFlow - Window Lifecycle & DOM Injection
  */
+import { localBackups } from '../backup/service.js';
 import { ADDON_ID, CHROME_ROOT } from '../config.js';
 import { createHostMessageHandler } from './message-handler.js';
 import { createLifecycleScope, type LifecycleScope } from '../modules/ui-utils/lifecycle.js';
@@ -8,6 +9,8 @@ import { createLifecycleScope, type LifecycleScope } from '../modules/ui-utils/l
 declare var Zotero: any;
 declare var Services: any;
 declare var Ci: any;
+declare var IOUtils: any;
+declare var PathUtils: any;
 
 export const injectedElements = new Map<any, any>();
 export const pendingWindowLoads = new Map<any, any>();
@@ -44,7 +47,13 @@ export const hostWindowLifecycleMethods = {
 
   async init(this: any) {
     Zotero.log?.('[PaperFlow] Initializing host runtime...');
-    await this.loadDatabase();
+    // The recovery panel must remain reachable even when the database is unreadable.
+    try { await this.loadDatabase(); }
+    catch (error) { Zotero.logError?.(error); }
+    if (!this._disposed && typeof IOUtils !== 'undefined' && typeof IOUtils.getFile === 'function' && Zotero.Profile?.dir) {
+      this.backups = localBackups(this, { Zotero, IOUtils, PathUtils });
+      this.backups.start();
+    }
 
     this.initNotifier();
     this.initPrefObserver();
@@ -113,10 +122,6 @@ export const hostWindowLifecycleMethods = {
           Zotero.ItemPaneManager.unregisterSection(this.itemPaneSectionID);
         } catch (_) {}
         this.itemPaneSectionID = null;
-      } else if (typeof Zotero.ItemPaneManager?.unregisterSection === 'function') {
-        try {
-          Zotero.ItemPaneManager.unregisterSection('researchflow-item-pane');
-        } catch (_) {}
       }
     }
   },

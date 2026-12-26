@@ -178,11 +178,35 @@ researchflow-pref-field-enable-acceptance-celebration-desc = Pops up celebration
 researchflow-pref-field-auto-sync-label = Automatically Synchronize to Cloud on Save
 researchflow-pref-field-auto-sync-desc = Automatically initiates background cloud sync when WebDAV or GitHub private repository credentials are configured.
 
-researchflow-pref-field-auto-backup-on-save-label = Automatically Rotate Safety Disaster Recovery Snapshots on Save
-researchflow-pref-field-auto-backup-on-save-desc = Maintains rolling revision snapshots in the Zotero data directory to prevent data corruption.
 
 researchflow-pref-field-import-mode-label = Default Backup Import Strategy
 researchflow-pref-field-import-mode-desc = Conflict resolution strategy applied when importing data from a JSON backup file.
 researchflow-pref-opt-import-mode-merge = 🔀 Smart Merge (preserve existing unique items and merge newer records)
 researchflow-pref-opt-import-mode-overwrite = ⚠️ Full Overwrite (replace all current manuscripts and submissions with backup)
 
+researchflow-local-data = Storage and backup
+researchflow-local-data-help = Back up research areas, projects, records, manuscripts, submissions, reviews and tasks. These snapshots exclude settings, service credentials and conflict drafts.
+researchflow-local-flow-recovery = Recovery replaces current records after saving a local copy. Settings and conflict drafts stay in place.
+researchflow-local-apply = Restore backup…
+researchflow-local-empty = No backups for this profile
+researchflow-local-ready = Verify the selected snapshot before restoring.
+researchflow-local-verified = Verified. PaperFlow will check for changes again before restoring.
+researchflow-local-saved = Backup saved and verified.
+researchflow-local-damaged = Backup verified. The current database cannot be parsed. Recovery will preserve the original file separately.
+researchflow-local-restored = Restored. The previous file was saved separately.
+researchflow-local-failed = Action failed. Check the folder, file permissions and recent changes. Refresh and verify again.
+researchflow-local-range = Enter whole numbers from 1 to 168 hours and 2 to 100 copies.
+researchflow-local-confirm = Replace current research records with this backup containing { $count } manuscripts? Save open edits first. The original file will be saved separately.
+researchflow-local-backup = Back up now
+researchflow-local-choose = Choose folder…
+researchflow-local-default = Use default
+researchflow-local-reveal = Open folder
+researchflow-local-auto = Automatic backups
+researchflow-local-period = Check every (hours)
+researchflow-local-keep = Copies to keep
+researchflow-local-history = Backup history
+researchflow-local-verify = Verify backup
+researchflow-local-location = Backup location
+researchflow-local-refresh = Refresh
+researchflow-local-flow-safety = Backups are unencrypted. Changing folders leaves existing files in place.
+researchflow-local-flow-policy = Automatic backups save changes only. Manual and pre-restore copies are kept.

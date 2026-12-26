@@ -33,7 +33,8 @@
     enableAcceptanceCelebration: true,
     // 模块 4: 数据存储与多云同步
     autoSync: true,
-    autoBackupOnSave: true,
+    "autoBackupOnSave": true,
+    "backup.policy": "",
     importMode: 'merge'
   };
   var FIELDS = {
@@ -222,14 +223,6 @@
         type: "check"
       },
       {
-        key: "autoBackupOnSave",
-        label: "保存时自动生成安全快照 (Backup Snapshot)",
-        desc: "在 Zotero 数据目录维护多历史副本，供随时灾备还原与多端冲突检测。",
-        l10nLabel: "researchflow-pref-field-auto-backup-on-save-label",
-        l10nDesc: "researchflow-pref-field-auto-backup-on-save-desc",
-        type: "check"
-      },
-      {
         key: "importMode",
         label: "外部备份导入默认策略",
         desc: "从 JSON 备份文件恢复数据时采用的合并机制。",
@@ -244,8 +237,157 @@
     ]
   };
 
+  // src/modules/preferences/backup.ts
+  var prefix = "researchflow-local-";
+  function mountBackups(win, api, scope) {
+    const doc = win.document;
+    const control = (key) => doc.getElementById("rf-local-" + key);
+    const history = doc.getElementById("rf-local-history");
+    const status = control("archive-status");
+    if (!api || !history || !status) return;
+    let receipt = null;
+    let busy = false;
+    let rerender = false;
+    const report = (message) => {
+      if (scope.aborted) return;
+      status.dataset.tone = ["failed", "range"].includes(message) ? "error" : "ok";
+      status.setAttribute("data-l10n-id", prefix + message);
+    };
+    function update() {
+      if (scope.aborted) return;
+      for (const key of ["choose", "default", "reveal", "auto", "hours", "keep", "backup", "verify", "apply", "history", "refresh"]) {
+        control(key).disabled = busy || !control("auto").checked && ["hours", "keep"].includes(key) || !history.value && ["history", "apply", "verify"].includes(key) || key === "apply" && receipt?.id !== history.value;
+      }
+    }
+    async function refresh(message) {
+      receipt = null;
+      rerender = false;
+      const p = api.settings();
+      control("auto").checked = p.auto;
+      control("hours").value = String(p.hours);
+      control("keep").value = String(p.keep);
+      const selected = history.value;
+      history.replaceChildren();
+      control("destination").textContent = "";
+      const directory = await api.directory();
+      if (scope.aborted) return;
+      control("destination").textContent = directory;
+      const ids = await api.list();
+      if (scope.aborted) return;
+      for (const id of ids.length ? ids : [""]) {
+        const opt = doc.createElementNS("http://www.w3.org/1999/xhtml", "option");
+        opt.value = id;
+        if (!id) opt.setAttribute("data-l10n-id", prefix + "empty");
+        else {
+          const utc = id.slice(0, 16).replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z");
+          opt.textContent = new Date(utc).toLocaleString() + " · " + id.slice(-6);
+        }
+        history.append(opt);
+      }
+      if (ids.includes(selected) && message !== "saved") history.value = selected;
+      const last = api.status();
+      report(message || (last === "failed" ? "failed" : ids.length ? "ready" : "empty"));
+    }
+    async function run(action) {
+      if (busy || scope.aborted) return;
+      busy = true;
+      update();
+      try {
+        await action();
+      } catch {
+        receipt = null;
+        if (!scope.aborted) {
+          try {
+            const p = api.settings();
+            control("auto").checked = p.auto;
+            control("hours").value = String(p.hours);
+            control("keep").value = String(p.keep);
+          } catch {
+          }
+          report("failed");
+        }
+      } finally {
+        busy = false;
+        if (rerender && !scope.aborted) {
+          rerender = false;
+          void run(() => refresh());
+        } else update();
+      }
+    }
+    function bind(key, action, event = "click") {
+      scope.on(control(key), event, () => {
+        if (!control(key).disabled) void run(action);
+      });
+    }
+    scope.on(history, "change", () => {
+      receipt = null;
+      report("ready");
+      update();
+    });
+    for (const key of ["auto", "hours", "keep"]) bind(key, async () => {
+      const p = api.settings();
+      if (key !== "auto" && (!control(key).validity.valid || !Number.isInteger(control(key).valueAsNumber))) {
+        await refresh("range");
+        return;
+      }
+      await api.configure({
+        ...p,
+        auto: control("auto").checked,
+        hours: control("hours").valueAsNumber,
+        keep: control("keep").valueAsNumber
+      });
+      await refresh();
+    }, "change");
+    bind("choose", async () => {
+      const host = win;
+      const picker = host.Cc["@mozilla.org/filepicker;1"].createInstance(host.Ci.nsIFilePicker);
+      picker.init(host.browsingContext || host, control("choose").textContent, picker.modeGetFolder);
+      const code = await new Promise((resolve) => picker.open(resolve));
+      if (scope.aborted || code !== picker.returnOK || !picker.file?.path) return;
+      await api.configure({ ...api.settings(), root: picker.file.path });
+      await refresh();
+    });
+    bind("default", async () => {
+      await api.configure({ ...api.settings(), root: "" });
+      await refresh();
+    });
+    bind("reveal", async () => {
+      await api.reveal();
+    });
+    bind("refresh", () => refresh());
+    bind("backup", async () => {
+      await api.save();
+      await refresh("saved");
+    });
+    bind("verify", async () => {
+      receipt = null;
+      const verified = await api.verify(history.value);
+      if (scope.aborted || verified.id !== history.value || rerender) return;
+      receipt = verified;
+      report(verified.damaged ? "damaged" : "verified");
+    });
+    bind("apply", async () => {
+      const selected = receipt;
+      if (!selected || selected.id !== history.value) return;
+      const label = prefix + "confirm";
+      const prompt = await doc.l10n.formatValue(label, { count: selected.count });
+      if (!prompt || prompt === label || scope.aborted || rerender || selected !== receipt) return;
+      const done = await api.restore(selected, () => !scope.aborted && !rerender && selected === receipt && win.confirm(prompt + "\n\n" + history.selectedOptions[0]?.textContent));
+      if (done) await refresh("restored");
+    });
+    const sync = () => {
+      if (busy) {
+        rerender = true;
+        return;
+      }
+      void run(() => refresh());
+    };
+    sync();
+    return sync;
+  }
+
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.5";
+  var DEFAULT_VERSION = "17.0.7";
 
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {
@@ -742,6 +884,7 @@
     }
     bindPreferenceActions(doc, win, getPrefValue, setPrefValue, renderScope);
     const zotero = typeof Zotero !== "undefined" ? Zotero : win.Zotero;
+    const refreshBackups = mountBackups(win, zotero?.ResearchFlow?.backups, renderScope);
     if (hostWin._rfPrefObserverSymbol && zotero?.Prefs?.unregisterObserver) {
       try {
         zotero.Prefs.unregisterObserver(hostWin._rfPrefObserverSymbol);
@@ -754,9 +897,10 @@
         const sym = /* @__PURE__ */ Symbol("ResearchFlowPrefPaneObserver");
         hostWin._rfPrefObserverSymbol = sym;
         zotero.Prefs.registerObserver("extensions.researchflow.", (pref) => {
-          const prefix = "extensions.researchflow.";
-          const key = pref && pref.startsWith(prefix) ? pref.slice(prefix.length) : pref;
+          const prefix2 = "extensions.researchflow.";
+          const key = pref && pref.startsWith(prefix2) ? pref.slice(prefix2.length) : pref;
           if (key) {
+            if (key === "autoBackupOnSave" || key === "backup.policy" || key === "backup.status") refreshBackups?.();
             const ctrl = doc.getElementById(`rf-pref-${key}`);
             const nextVal = getPrefValue(key);
             if (ctrl) {
