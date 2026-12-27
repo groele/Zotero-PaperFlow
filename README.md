@@ -1,4 +1,4 @@
-> **Zotero PaperFlow 17.0.10** · 切换投稿记录时会保存刚输入的修改。若必填信息无效，请按提示修正后再离开。[更新说明](docs/releases/v17.0.10.md)
+> **Zotero PaperFlow 17.0.11** · 同步稿件状态时保留自定义标签，写入前核对进度笔记的来源。[更新说明](docs/releases/v17.0.11.md)
 
 # Zotero PaperFlow
 
@@ -11,7 +11,7 @@
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![当前版本](https://img.shields.io/badge/version-17.0.10-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.10) · [下载 XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.10/zotero-paperflow-17.0.10.xpi) · [问题反馈](https://github.com/groele/Zotero-PaperFlow/issues)
+[![当前版本](https://img.shields.io/badge/version-17.0.11-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.11) · [下载 XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.11/zotero-paperflow-17.0.11.xpi) · [问题反馈](https://github.com/groele/Zotero-PaperFlow/issues)
 
 [产品定位](#overview) · [安装与更新](#installation) · [快速开始](#quick-start) · [核心功能](#features) · [设置与使用](#settings) · [数据、同步与外部服务](#data) · [兼容性与验证范围](#compatibility) · [常见问题](#troubleshooting) · [开发与详细文档](#development) · [系列产品](#series) · [项目来源与许可](#license)
 
@@ -27,7 +27,7 @@
 
 ## 安装与更新
 
-1. 下载 [zotero-paperflow-16.4.6.xpi](https://github.com/groele/Zotero-PaperFlow/releases/download/v16.4.6/zotero-paperflow-16.4.6.xpi)（插件版本 **16.4.6**），不要安装 Source code ZIP。
+1. 下载 [zotero-paperflow-17.0.11.xpi](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.11/zotero-paperflow-17.0.11.xpi)。
 2. 在 Zotero 打开 **工具 → 插件／附加组件**，从齿轮菜单选择 **从文件安装插件**。
 3. 选择 XPI，完成安装；按提示重启 Zotero。
 
@@ -83,11 +83,11 @@ Zotero 偏好页配置窗口和数据维护；工作台中的业务设置按实�
 
 | 项目 | 范围 |
 |---|---|
-| 当前插件版本 | 16.4.6 |
+| 当前插件版本 | 17.0.11 |
 | 清单声明的 Zotero 范围 | `10.0` 至 `12.*`（面向 Zotero 10+ 现代 Web Components 架构） |
-| 当前说明 | 严格 TypeScript 检查、16 项架构守卫、194 项单测及打包与标签自检全部通过；本版在 Windows Zotero 11.0 独立临时配置中通过备份面板及恢复流程的 14 项检查，并独立校验 3 份快照。未在 Zotero 10 或 12 进行实机验证。 |
+| 验证范围 | 参见[本版验证记录](docs/releases/v17.0.11.md)。 |
 
-插件版本与 Zotero 版本分别管理。清单允许安装，不代表所有版本、操作系统和外部服务均已验证。本版已完成自动化与 Chromium 页面验证；Zotero 主配置安装及原生视觉验收尚未完成。
+插件版本与 Zotero 版本分别管理。清单声明的兼容范围不代表已在所有操作系统和宿主版本上实测。
 
 <a id="troubleshooting"></a>
 

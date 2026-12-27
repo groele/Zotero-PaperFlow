@@ -85,6 +85,7 @@ function makeFakeTimers() {
 
 function loadCjsModule(relPath, extraGlobals = {}, external = []) {
   const result = buildSync({
+    define: { __buildVersion__: JSON.stringify(require('../package.json').version) },
     entryPoints: [path.join(ROOT, relPath)],
     external,
     bundle: true,

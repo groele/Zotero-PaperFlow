@@ -1,3 +1,4 @@
+import { DEFAULT_VERSION } from '../../config.js';
 import { portableDatabase } from '../../backup/privacy.js';
 /**
  * Zotero PaperFlow - Database Export, Import Backup & Conflict Recovery UI
@@ -31,7 +32,7 @@ export function buildPrivacySafeDiagnostics(sourceDb: any): any {
   const deletedCount = (key: string) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
   return {
     app: 'Zotero PaperFlow',
-    version: '17.0.10',
+    version: DEFAULT_VERSION,
     exportedAt: new Date().toISOString(),
     environment: {
       language: currentLanguage,

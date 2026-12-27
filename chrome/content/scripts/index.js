@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.10";
+  var DEFAULT_VERSION = "17.0.11";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
@@ -423,53 +423,63 @@
     if (typeof item.isEditable === "function" && !item.isEditable()) return false;
     return true;
   }
+  var pendingWrites = /* @__PURE__ */ new WeakMap();
+  async function enqueueWrite(item, run) {
+    const previous = pendingWrites.get(item) ?? Promise.resolve();
+    const next = previous.then(run, run);
+    pendingWrites.set(item, next);
+    try {
+      return await next;
+    } finally {
+      if (pendingWrites.get(item) === next) pendingWrites.delete(item);
+    }
+  }
+  var statusTags = RFAcademicCitation.STATUS_TAG_MAP;
+  var managedTags = new Set(Object.values(statusTags).flatMap((name) => ["PaperFlow/", "ResearchFlow/", "RF/"].map((prefix) => prefix + name.slice(name.indexOf("/") + 1))));
   async function syncStatusTagToItem(host, item, status) {
     if (host?._disposed || isHostDisposed()) return false;
-    if (!host?.getPref?.("syncStatusTags", false)) {
-      return true;
-    }
+    if (!host?.getPref?.("syncStatusTags", false)) return true;
     const target = host?.getLiteratureItem ? host.getLiteratureItem(item) : item?.topLevelItem || item;
-    if (!target) return false;
-    if (!isItemEditableAndActive(target)) {
-      if (typeof Zotero !== "undefined") {
+    if (!target || !Object.hasOwn(statusTags, status)) return false;
+    return enqueueWrite(target, async () => {
+      if (host?._disposed || isHostDisposed() || !host.getPref("syncStatusTags", false)) return false;
+      if (!isItemEditableAndActive(target)) {
         Zotero.logError?.("[PaperFlow] syncStatusTagToItem blocked: Item is read-only or in trash");
+        return false;
       }
-      return false;
-    }
-    try {
-      const tagMap = typeof RFAcademicCitation !== "undefined" && RFAcademicCitation.STATUS_TAG_MAP ? RFAcademicCitation.STATUS_TAG_MAP : {
-        idea: "PaperFlow/01-选题大纲",
-        outline: "PaperFlow/01-选题大纲",
-        data_collection: "PaperFlow/01-选题大纲",
-        figure_preparation: "PaperFlow/02-图表初稿",
-        drafting: "PaperFlow/02-图表初稿",
-        internal_review: "PaperFlow/02-组内评审",
-        submitted: "PaperFlow/03-已正式投稿",
-        under_review: "PaperFlow/04-同行审稿中",
-        revision: "PaperFlow/05-修回修订中",
-        accepted: "PaperFlow/06-已录用Accepted",
-        published: "PaperFlow/07-已正式发表"
-      };
-      const existingTags = typeof target.getTags === "function" ? target.getTags() : [];
-      for (const t of existingTags) {
-        const tagName = t.tag || String(t);
-        if (tagName.startsWith("PaperFlow/") || tagName.startsWith("ResearchFlow/") || tagName.startsWith("RF/")) {
-          target.removeTag(tagName);
+      const desired = statusTags[status];
+      const removed = /* @__PURE__ */ new Map();
+      let added = false;
+      try {
+        const original = /* @__PURE__ */ new Map();
+        for (const entry of target.getTags()) {
+          const name = entry.tag ?? String(entry);
+          if (managedTags.has(name)) original.set(name, entry.type ?? 0);
         }
+        for (const [name, type] of original) {
+          if (name === desired) continue;
+          target.removeTag(name);
+          removed.set(name, type);
+        }
+        if (!original.has(desired)) {
+          target.addTag(desired, 0);
+          added = true;
+        }
+        if (!added && !removed.size) return true;
+        await target.saveTx();
+        return true;
+      } catch (error) {
+        try {
+          const current = new Set(target.getTags().map((entry) => entry.tag ?? String(entry)));
+          if (added && current.has(desired)) target.removeTag(desired);
+          for (const [name, type] of removed) if (!current.has(name)) target.addTag(name, type);
+        } catch (rollback) {
+          Zotero.logError?.(rollback);
+        }
+        Zotero.logError?.("[PaperFlow] syncStatusTagToItem error: " + error);
+        return false;
       }
-      const newTag = tagMap[status];
-      if (newTag) {
-        target.addTag(newTag, 0);
-      }
-      if (host?._disposed || isHostDisposed()) return false;
-      await target.saveTx();
-      return true;
-    } catch (e) {
-      if (typeof Zotero !== "undefined") {
-        Zotero.logError?.("[PaperFlow] syncStatusTagToItem error: " + e);
-      }
-      return false;
-    }
+    });
   }
   async function addItemToPipelineCollection(host, item) {
     if (!host?.getPref?.("autoAddToPipelineCollection", true)) {
@@ -519,9 +529,13 @@
       }
       return null;
     }
+    return enqueueWrite(target, () => writeManuscriptNote(host, target, manuscript));
+  }
+  async function writeManuscriptNote(host, target, manuscript) {
+    if (host?._disposed || isHostDisposed() || !isItemEditableAndActive(target)) return null;
     try {
       const db = await host.loadDatabase();
-      if (host?._disposed || isHostDisposed()) return null;
+      if (host?._disposed || isHostDisposed() || !isItemEditableAndActive(target)) return null;
       let targetMan = manuscript;
       if (!targetMan) {
         const manuscripts = db.manuscripts || [];
@@ -620,32 +634,31 @@
       }
       noteHtml += `<hr/><p style="font-size:11px;color:#94a3b8;">由 Zotero PaperFlow 自动生成并同步至 Zotero 云端笔记 | 更新时间：${(/* @__PURE__ */ new Date()).toLocaleString()}</p>`;
       let targetNote = null;
-      if (typeof target.getNotes === "function") {
-        const noteIDs = target.getNotes();
-        for (const nid of noteIDs) {
-          const noteItem = typeof Zotero !== "undefined" && Zotero.Items ? Zotero.Items.get(nid) : null;
-          if (noteItem && !noteItem.deleted && isItemEditableAndActive(noteItem) && typeof noteItem.isNote === "function" && noteItem.isNote()) {
-            const content = noteItem.getNote();
-            if (content && (content.includes("[ResearchFlow]") || content.includes("ResearchFlow for Zotero") || content.includes("Zotero PaperFlow") || content.includes("[Zotero PaperFlow]"))) {
-              targetNote = noteItem;
-              break;
-            }
-          }
-        }
+      for (const nid of target.getNotes?.() ?? []) {
+        const note = Zotero.Items.get(nid);
+        if (!note?.isNote?.() || note.deleted || note.libraryID !== target.libraryID || (note.parentItemID ?? note.parentID) !== target.id || !note.hasTag?.("ResearchFlow")) continue;
+        const content = note.getNote();
+        if (!content.includes("<h1>🚀 [Zotero PaperFlow] 论文稿件与审稿跟踪快报</h1>") || !content.includes("由 Zotero PaperFlow 自动生成并同步至 Zotero 云端笔记 | 更新时间：")) continue;
+        if (targetNote || !isItemEditableAndActive(note)) return null;
+        targetNote = note;
       }
-      if (host?._disposed || isHostDisposed()) return null;
+      if (host?._disposed || isHostDisposed() || !isItemEditableAndActive(target)) return null;
       if (targetNote) {
+        const previous = targetNote.getNote();
         targetNote.setNote(noteHtml);
-        await targetNote.saveTx();
+        const pending = targetNote.getNote();
+        try {
+          await targetNote.saveTx();
+        } catch (error) {
+          if (targetNote.getNote() === pending) targetNote.setNote(previous);
+          throw error;
+        }
       } else if (typeof Zotero !== "undefined" && Zotero.Item) {
         const newNote = new Zotero.Item("note");
         newNote.libraryID = target.libraryID;
         newNote.parentID = target.id;
         newNote.setNote(noteHtml);
-        try {
-          newNote.addTag("ResearchFlow");
-        } catch (_) {
-        }
+        newNote.addTag("ResearchFlow");
         await newNote.saveTx();
         targetNote = newNote;
       }

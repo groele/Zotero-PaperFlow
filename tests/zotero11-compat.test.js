@@ -37,7 +37,7 @@ function loadPaperFlowIndex(zoteroOverrides = {}) {
     PathUtils: { join: (...parts) => parts.join('/') },
     rootURI: 'jar:file:///paperflow.xpi!/',
     addonId: 'zotero-paperflow@groele.org',
-    version: '17.0.10',
+    version: require('../package.json').version,
     console,
     setTimeout,
     clearTimeout,

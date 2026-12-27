@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.10';
+const RF_OPTIONS_RENDER_VERSION = '17.0.11';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -25,6 +25,15 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.10';
       throw mod = 0, e;
     }
   };
+
+  // src/config.ts
+  var DEFAULT_VERSION;
+  var init_config = __esm({
+    "src/config.ts"() {
+      "use strict";
+      DEFAULT_VERSION = "17.0.11";
+    }
+  });
 
   // src/modules/ui-utils/lifecycle.ts
   function createFallbackController() {
@@ -541,9 +550,10 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.10';
   var init_navigation_and_modal = __esm({
     "src/modules/options/navigation-and-modal.ts"() {
       "use strict";
+      init_config();
       init_lifecycle();
       init_toast_and_celebration();
-      RF_OPTIONS_RENDER_VERSION = "17.0.10";
+      RF_OPTIONS_RENDER_VERSION = DEFAULT_VERSION;
       UI_THEME_OPTIONS = /* @__PURE__ */ new Set(["system", "light", "dark"]);
       modalScope = null;
       workspaceNavScope = null;

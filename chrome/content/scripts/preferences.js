@@ -426,7 +426,7 @@
   }
 
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.10";
+  var DEFAULT_VERSION = "17.0.11";
 
   // src/modules/preferences/actions.ts
   function setImportStatus(doc, message, isError = false) {

@@ -290,7 +290,7 @@ test('§5.3 runtime scripts contain no deprecated Gecko/Zotero APIs', (t) => {
   t.diagnostic(`scanned ${runtimeFiles.length} runtime files against ${banned.length} deprecated API patterns`);
 });
 
-test('§6 version fields are aligned across manifest, package, brand, UI and update feed', (t) => {
+function checkVersionAlignment(t) {
   const rootPkg = readJson('package.json');
   const manifest = readJson('manifest.json');
   const product = readJson('docs/brand/product.json');
@@ -314,8 +314,29 @@ test('§6 version fields are aligned across manifest, package, brand, UI and upd
   const indexHtml = read('chrome/content/index.html').replace(/\r\n/g, '\n');
   const optionsHtml = read('chrome/content/pages/options.html').replace(/\r\n/g, '\n').replace(/(href|src)="\.\.\//g, '$1="');
   assert.equal(optionsHtml, indexHtml, 'chrome/content/pages/options.html drifted from chrome/content/index.html');
-  t.diagnostic(`all version declarations aligned at v${unique[0]}`);
-});
+  const version = manifest.version;
+  const lock = readJson('package-lock.json');
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
+  const name = 'zotero-paperflow-' + version + '.xpi';
+  const url = 'https://github.com/groele/Zotero-PaperFlow/releases/download/v' + version + '/' + name;
+  assert.ok(xhtml.includes(url) && indexHtml.includes('v' + version + ' Zotero'));
+  for (const id of ['zotero-paperflow@groele.org', 'researchflow@groele.org']) {
+    const entry = update.addons[id].updates[0];
+    assert.equal(entry.version, version);
+    assert.equal(entry.update_link, url);
+  }
+  for (const file of ['README.md', 'README.en.md']) {
+    const text = read(file);
+    assert.ok(text.startsWith('> **Zotero PaperFlow ' + version + '**'), file);
+    assert.ok(text.includes('version-' + version + '-') && text.includes('| ' + version + ' |'), file);
+    const installers = text.match(/https:\/\/github\.com\/groele\/Zotero-PaperFlow\/releases\/download\/[^\s)]+\.xpi/g) ?? [];
+    assert.ok(installers.length >= 2 && installers.every(link => link === url), file + ' installer drift');
+  }
+  t.diagnostic('all version declarations aligned at v' + version);
+}
+
+test('§6 version fields are aligned across manifest, package, brand, UI and update feed', checkVersionAlignment);
 
 test('§9 update feeds point at valid released HTTPS URLs and complete SHA-512 hashes', (t) => {
   const feed = readJson('update.json');

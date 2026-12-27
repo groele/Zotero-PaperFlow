@@ -433,6 +433,9 @@
     });
   }
 
+  // src/config.ts
+  var DEFAULT_VERSION = "17.0.11";
+
   // src/backup/privacy.ts
   var privateKey = /^(?:__proto__|constructor|prototype|_github_sha|_webdav_etag|pat|pass|passphrase|credentials?|.*(?:secret|token|password|api[_-]?key|authorization|private[_-]?key))$/i;
   function portableDatabase(source) {
@@ -461,7 +464,7 @@
     const deletedCount = (key) => Array.isArray(sourceDb?.deletedEntities?.[key]) ? sourceDb.deletedEntities[key].length : 0;
     return {
       app: "Zotero PaperFlow",
-      version: "17.0.10",
+      version: DEFAULT_VERSION,
       exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
       environment: {
         language: currentLanguage,

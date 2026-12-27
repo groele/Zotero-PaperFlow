@@ -5,6 +5,7 @@ const { win32: path } = require('node:path');
 const { buildSync } = require('esbuild');
 
 const source = buildSync({
+  define: { __buildVersion__: JSON.stringify(require('../package.json').version) },
   stdin: { resolveDir: process.cwd(), contents: [
     "export * from './src/backup/service.ts';",
     "export * from './src/backup/privacy.ts';",

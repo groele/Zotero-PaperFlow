@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pkg = JSON.parse(await fs.readFile(path.join(root, 'package.json'), 'utf8'));
-const version = pkg.version || '16.3.0';
+const version = pkg.version;
+if (!version) throw new Error('Missing package version');
 const buildTime = new Date().toISOString();
 
 const BUNDLE_BANNER = `/**

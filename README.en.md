@@ -1,4 +1,4 @@
-> **Zotero PaperFlow 17.0.10** · Switching submissions now saves your latest edits. Correct invalid fields before leaving the editor. [Release notes](docs/releases/v17.0.10.md)
+> **Zotero PaperFlow 17.0.11** · Status sync preserves custom tags and verifies the progress note before updating it. [Release notes](docs/releases/v17.0.11.md)
 
 # Zotero PaperFlow
 
@@ -11,7 +11,7 @@ Manage manuscripts, submission rounds, and review responses.
 
 [简体中文](README.md) · [English](README.en.md)
 
-[![Release](https://img.shields.io/badge/version-17.0.10-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.10) · [Download XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.10/zotero-paperflow-17.0.10.xpi) · [Report an issue](https://github.com/groele/Zotero-PaperFlow/issues)
+[![Release](https://img.shields.io/badge/version-17.0.11-245ac7?style=flat-square)](https://github.com/groele/Zotero-PaperFlow/releases/tag/v17.0.11) · [Download XPI](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.11/zotero-paperflow-17.0.11.xpi) · [Report an issue](https://github.com/groele/Zotero-PaperFlow/issues)
 
 [Overview](#overview) · [Installation and updates](#installation) · [Quick start](#quick-start) · [Key features](#features) · [Settings](#settings) · [Data, sync, and services](#data) · [Compatibility and validation](#compatibility) · [Troubleshooting](#troubleshooting) · [Development and documentation](#development) · [The Flow series](#series) · [Origin and license](#license)
 
@@ -27,7 +27,7 @@ Install this add-on independently and combine it with other Flow products as nee
 
 ## Installation and updates
 
-1. Download [zotero-paperflow-16.4.6.xpi](https://github.com/groele/Zotero-PaperFlow/releases/download/v16.4.6/zotero-paperflow-16.4.6.xpi) (add-on version **16.4.6**), not the Source code ZIP.
+1. Download [zotero-paperflow-17.0.11.xpi](https://github.com/groele/Zotero-PaperFlow/releases/download/v17.0.11/zotero-paperflow-17.0.11.xpi).
 2. In Zotero, open **Tools → Plugins/Add-ons**, then choose **Install Add-on From File** from the gear menu.
 3. Select the XPI, complete installation, and restart if requested.
 
@@ -83,11 +83,11 @@ Zotero preferences configure window behavior and data maintenance; use workspace
 
 | Item | Scope |
 |---|---|
-| Current add-on version | 16.4.6 |
+| Current add-on version | 17.0.11 |
 | Declared Zotero range | `10.0` through `12.*` (for modern Zotero 10+ Web Components architecture) |
-| Evidence boundary | Strict TypeScript checks, 16 architecture guards, 194 unit tests, and packaging/tag self-tests. A temporary Windows Zotero 11.0 profile passed 14 backup and recovery checks with 3 independently verified snapshots. Zotero 10 and 12 have not been tested on-device for this release. |
+| Verification | See the [release checks](docs/releases/v17.0.11.md). |
 
-Add-on and Zotero versions are separate. Manifest compatibility does not establish testing on every host, operating system, or service. This version passed automated and Chromium page checks. Installation and native visual acceptance in the main Zotero profile remain pending.
+The supported Zotero range in the manifest is a declaration. Test coverage varies by host and operating system.
 
 <a id="troubleshooting"></a>
 
