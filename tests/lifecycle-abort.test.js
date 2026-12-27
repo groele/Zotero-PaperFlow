@@ -83,9 +83,10 @@ function makeFakeTimers() {
   };
 }
 
-function loadCjsModule(relPath, extraGlobals = {}) {
+function loadCjsModule(relPath, extraGlobals = {}, external = []) {
   const result = buildSync({
     entryPoints: [path.join(ROOT, relPath)],
+    external,
     bundle: true,
     format: 'cjs',
     write: false,
@@ -234,52 +235,121 @@ test('modal teardown cancels 60ms active-item timer in Zotero modal binder', () 
   assert.equal(activeLookupCalls, 0);
 });
 
-test('submission autosave rebind cancels prior timers and removes window listeners', () => {
+function submissionFixture(save) {
   const timers = makeFakeTimers();
   const win = makeEventTarget('win');
-  const statusEl = makeEventTarget('autosave-status');
-  const editCenter = makeEventTarget('submission-entry-editor-panel');
-  editCenter.querySelector = (sel) => (sel === '[data-submission-autosave-status]' ? statusEl : null);
-  const doc = Object.assign(makeEventTarget('doc'), {
-    getElementById: (id) => (id === 'submission-entry-editor-panel' ? editCenter : null)
-  });
-  let saves = 0;
+  const doc = makeEventTarget('doc');
   function MockInput() {}
-  function MockTextArea() {}
-  function MockSelect() {}
+  const title = Object.assign(new MockInput(), makeEventTarget('sub-edit-title'), { value: 'Original' });
+  const status = makeEventTarget('status');
+  const panel = makeEventTarget('submission-entry-editor-panel');
+  panel.querySelector = sel => sel === '[data-submission-autosave-status]' ? status : null;
+  doc.getElementById = id => id === panel.id ? panel : id === title.id ? title : null;
+  win.RFUI = { buildSubmissionEditSyncPlan: values => ({ ok: !!values.title, error: 'missing title' }) };
+  const errors = [];
+  const { exports: editor } = loadCjsModule('src/modules/submissions-view/autosave-and-editor.ts', {
+    window: win, document: doc, HTMLInputElement: MockInput, HTMLTextAreaElement: class {}, HTMLSelectElement: class {},
+    setTimeout: timers.setTimeout, clearTimeout: timers.clearTimeout, t: key => key,
+    showGlobalToast: text => errors.push(text),
+    require: name => {
+      assert.equal(name, './editor-sync');
+      return { saveSubmissionEditFromValues: (sub, prefix, opts) => save(sub.id, opts.values.title) };
+    }
+  }, ['./editor-sync']);
+  const bind = id => editor.setupSubmissionAutoSave({ id });
+  const edit = (value, type = 'input') => {
+    title.value = value;
+    panel.dispatchEvent({ type, target: title });
+  };
+  return { win, doc, panel, status, title, bind, edit, timers, editor, errors };
+}
 
-  const { exports } = loadCjsModule('src/modules/submissions-view/autosave-and-editor.ts', {
-    setTimeout: timers.setTimeout,
-    clearTimeout: timers.clearTimeout,
-    window: win,
-    document: doc,
-    HTMLInputElement: MockInput,
-    HTMLTextAreaElement: MockTextArea,
-    HTMLSelectElement: MockSelect,
-    db: { submissions: [{ id: 'sub-1', title: 'A' }] },
-    collectSubmissionChecklistFromEditor: () => [],
-    collectSubmissionChecklistKeysFromEditor: () => [],
-    collectSubmissionReviewMatrixFromEditor: () => [],
-    saveSubmissionEditFromValues: async () => { saves++; return true; },
-    storage: { saveAll: async () => { saves++; } },
-    t: (k) => k
+const drainSaves = () => new Promise(resolve => setImmediate(resolve));
+
+test('leaving a submission flushes its last debounced edit once, without reading the next editor', async () => {
+  const calls = [];
+  const f = submissionFixture(async (id, title) => { calls.push([id, title]); return true; });
+  f.bind('A');
+  f.edit('First');
+  f.edit('Final A');
+  f.editor.openSubmissionForEditing({ id: 'B' });
+  f.panel.isConnected = false;
+  f.title.value = 'Unrelated B';
+  f.timers.flushTimers();
+  await drainSaves();
+  assert.deepEqual(calls, [['A', 'Final A']]);
+  assert.equal(f.win.pendingSubmissionSaves, 0);
+  assert.equal(f.win.listenerCount('pagehide'), 0);
+});
+
+test('save queue spans editor changes, skips duplicate blur and cannot update the new editor status', async () => {
+  const calls = [];
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  const f = submissionFixture(async (id, title) => {
+    calls.push([id, title]);
+    if (id === 'A') await pending;
+    return true;
   });
+  f.bind('A');
+  f.edit('A1', 'change');
+  await drainSaves();
+  f.edit('A2', 'change');
+  f.edit('A2', 'change');
+  f.win.submissionAutoSaveCleanup();
+  f.title.value = 'Original B';
+  f.bind('B');
+  assert.equal(f.panel.listenerCount('input'), 1);
+  assert.equal(f.win.listenerCount('pagehide'), 1);
+  assert.equal(f.doc.listenerCount('visibilitychange'), 1);
+  assert.equal(f.timers.timers.size, 0);
+  f.edit('B1', 'change');
+  f.win.submissionAutoSaveCleanup();
+  f.status.dataset.state = 'new-editor';
+  await drainSaves();
+  assert.deepEqual(calls, [['A', 'A1']]);
+  release();
+  await drainSaves();
+  assert.deepEqual(calls, [['A', 'A1'], ['A', 'A2'], ['B', 'B1']]);
+  assert.equal(f.status.dataset.state, 'new-editor');
+  assert.equal(f.win.pendingSubmissionSaves, 0);
+});
 
-  const sub = { id: 'sub-1', title: 'A' };
-  exports.setupSubmissionAutoSave(sub);
-  const titleInput = Object.assign(new MockInput(), makeEventTarget('sub-edit-title'), { value: 'Updated Title', tagName: 'INPUT' });
-  doc.getElementById = (id) => (id === 'submission-entry-editor-panel' ? editCenter : (id === 'sub-edit-title' ? titleInput : null));
-  editCenter.dispatchEvent({ type: 'input', target: titleInput });
-  assert.equal(timers.timers.size, 1);
-  assert.equal(editCenter.listenerCount('input'), 1);
-  assert.equal(win.listenerCount('pagehide'), 1);
-  assert.equal(doc.listenerCount('visibilitychange'), 1);
+test('disposed PaperFlow host never receives a queued submission', async () => {
+  const f = submissionFixture(() => assert.fail('disposed host'));
+  f.bind('A');
+  f.edit('A1', 'change');
+  f.win.Zotero = { ResearchFlow: { _disposed: true } };
+  f.win.submissionAutoSaveCleanup();
+  await drainSaves();
+  assert.equal(f.win.pendingSubmissionSaves, 0);
+  assert.deepEqual(f.errors, []);
+});
 
-  exports.setupSubmissionAutoSave(sub);
-  assert.equal(timers.timers.size, 0, 'prior pending autosave debounce timer must be cancelled');
-  assert.equal(editCenter.listenerCount('input'), 1);
-  assert.equal(win.listenerCount('pagehide'), 1);
-  assert.equal(doc.listenerCount('visibilitychange'), 1);
-  timers.flushTimers();
-  assert.equal(saves, 0);
+test('switching workspace views keeps invalid submission data in its editor', () => {
+  const f = submissionFixture(() => assert.fail('invalid write'));
+  const { exports: navigation } = loadCjsModule('src/modules/options/navigation-and-modal.ts', {
+    window: f.win, document: f.doc
+  });
+  f.win.canLeaveSubmissionEditor = f.editor.canLeaveSubmissionEditor;
+  f.title.focus = () => {};
+  f.bind('A');
+  f.edit('');
+  navigation.activateWorkspaceView('view-dashboard');
+  assert.deepEqual(f.errors, ['missing title']);
+  assert.equal(f.panel.listenerCount('input'), 1);
+  assert.equal(f.timers.timers.size, 1);
+});
+
+test('flushing a submission before teardown does not lose its final undo', async () => {
+  const calls = [];
+  const f = submissionFixture(async (id, title) => { calls.push(title); return true; });
+  f.bind('A');
+  f.edit('Temporary', 'change');
+  f.edit('Original');
+  f.win.dispatchEvent('pagehide');
+  f.win.submissionAutoSaveCleanup();
+  await drainSaves();
+  assert.deepEqual(calls, ['Temporary', 'Original']);
+  assert.equal(f.win.pendingSubmissionSaves, 0);
 });

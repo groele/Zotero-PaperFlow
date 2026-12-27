@@ -21,6 +21,9 @@ declare var db: any;
 declare function t(key: string): string;
 declare function showGlobalToast(message: string, type?: string, duration?: number): void;
 
+// A save snapshots the whole database. Serialize across editor lifetimes so the
+// next submission starts from the last committed revision in this window.
+let submissionSaveQueue = Promise.resolve();
 let focusHighlightScope: LifecycleScope | null = null;
 
 export function focusSubmissionEditCenter(): void {
@@ -58,7 +61,7 @@ export function canLeaveSubmissionEditor(): boolean {
   const w = window as any;
   const editor = document.getElementById('submission-entry-editor-panel');
   const state = (editor?.querySelector('[data-submission-autosave-status]') as HTMLElement | null)?.dataset.state || '';
-  if (!editor || !['pending', 'invalid', 'error'].includes(state)) return true;
+  if (!editor || !['pending', 'saving', 'invalid', 'error'].includes(state)) return true;
   const plan = w.RFUI.buildSubmissionEditSyncPlan(getSubmissionEditValues('sub-edit'));
   if (plan.ok) return true;
   showGlobalToast(plan.error, 'error');
@@ -147,7 +150,6 @@ export function setupSubmissionAutoSave(sub: any): void {
   let debounceScope: LifecycleScope | null = null;
   let debouncePending = false;
   let revision = 0;
-  let saveChain = Promise.resolve();
   let lastSavedSnapshot = JSON.stringify(getSubmissionEditValues('sub-edit'));
   const debounceMs = 650;
 
@@ -183,8 +185,10 @@ export function setupSubmissionAutoSave(sub: any): void {
     incrementPendingSubmissionSaves();
     setStatus('saving', t('autoSaveSaving'));
 
-    saveChain = saveChain.catch(() => {}).then(async () => {
-      if (autoSaveScope.aborted || !editCenter.isConnected || isHostDisposed()) return;
+    submissionSaveQueue = submissionSaveQueue.catch(() => {}).then(async () => {
+      // Navigation tears down listeners synchronously, even when this snapshot
+      // has just been flushed. Only host shutdown can invalidate a queued write.
+      if (isHostDisposed()) return;
       if (currentSnapshot === lastSavedSnapshot) {
         if (requestedRevision === revision) setStatus('saved', t('autoSaveSaved'));
         return;
@@ -194,19 +198,19 @@ export function setupSubmissionAutoSave(sub: any): void {
         values, alertOnError: false, renderDetails: false, notify: false, mergeOnConflict: true,
         onValidationError: (error: string) => { validationError = error; },
       }, getSubmissionEditValues);
+      if (saved) lastSavedSnapshot = currentSnapshot;
       if (autoSaveScope.aborted || !editCenter.isConnected || isHostDisposed()) return;
-      if (!saved) {
-        setStatus('invalid', t('autoSaveInvalid'), validationError);
-        return;
-      }
-      lastSavedSnapshot = currentSnapshot;
       if (requestedRevision === revision) {
+        if (!saved) {
+          setStatus('invalid', t('autoSaveInvalid'), validationError);
+          return;
+        }
         setStatus('saved', t('autoSaveSaved'));
         renderSubmissionReviewPreview(sub, getSubmissionChecklistKeys(sub));
       }
     }).catch((error: any) => {
       console.error('Submission auto-save failed:', error);
-      setStatus('error', t('autoSaveFailed'), String(error?.message || error || ''));
+      if (requestedRevision === revision) setStatus('error', t('autoSaveFailed'), String(error?.message || error || ''));
       showGlobalToast(t('autoSaveFailed'), 'error');
     }).finally(() => { decrementPendingSubmissionSaves(); });
   };

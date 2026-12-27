@@ -6,7 +6,7 @@ import { showGlobalToast, showAcceptanceCelebration } from './toast-and-celebrat
 
 export { showGlobalToast, showAcceptanceCelebration };
 
-export const RF_OPTIONS_RENDER_VERSION = '17.0.9';
+export const RF_OPTIONS_RENDER_VERSION = '17.0.10';
 export const UI_THEME_OPTIONS = new Set(['system', 'light', 'dark']);
 
 let modalScope: LifecycleScope | null = null;
@@ -62,6 +62,7 @@ export function activateWorkspaceView(viewId: string): void {
   const navItems = document.querySelectorAll('.nav-item');
   const views = document.querySelectorAll('.content-view');
   const g = typeof window !== 'undefined' ? (window as any) : (globalThis as any);
+  if (g.submissionAutoSaveCleanup && g.canLeaveSubmissionEditor?.() === false) return;
   if (viewId !== 'view-submissions') {
     try { g?.submissionAutoSaveCleanup?.(); } catch (_) {}
   }

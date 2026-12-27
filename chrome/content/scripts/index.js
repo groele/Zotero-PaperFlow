@@ -12,7 +12,7 @@
   var ADDON_ID = "zotero-paperflow@groele.org";
   var CHROME_ROOT = "chrome://researchflow/content/";
   var PREF_PREFIX = "extensions.researchflow.";
-  var DEFAULT_VERSION = "17.0.9";
+  var DEFAULT_VERSION = "17.0.10";
 
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {

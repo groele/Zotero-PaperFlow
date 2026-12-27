@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.9';
+const RF_OPTIONS_RENDER_VERSION = '17.0.10';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -370,6 +370,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.9';
     const navItems = document.querySelectorAll(".nav-item");
     const views = document.querySelectorAll(".content-view");
     const g3 = typeof window !== "undefined" ? window : globalThis;
+    if (g3.submissionAutoSaveCleanup && g3.canLeaveSubmissionEditor?.() === false) return;
     if (viewId !== "view-submissions") {
       try {
         g3?.submissionAutoSaveCleanup?.();
@@ -542,7 +543,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.9';
       "use strict";
       init_lifecycle();
       init_toast_and_celebration();
-      RF_OPTIONS_RENDER_VERSION = "17.0.9";
+      RF_OPTIONS_RENDER_VERSION = "17.0.10";
       UI_THEME_OPTIONS = /* @__PURE__ */ new Set(["system", "light", "dark"]);
       modalScope = null;
       workspaceNavScope = null;
@@ -667,7 +668,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.9';
     const w = window;
     const editor = document.getElementById("submission-entry-editor-panel");
     const state = editor?.querySelector("[data-submission-autosave-status]")?.dataset.state || "";
-    if (!editor || !["pending", "invalid", "error"].includes(state)) return true;
+    if (!editor || !["pending", "saving", "invalid", "error"].includes(state)) return true;
     const plan = w.RFUI.buildSubmissionEditSyncPlan(getSubmissionEditValues("sub-edit"));
     if (plan.ok) return true;
     showGlobalToast(plan.error, "error");
@@ -718,7 +719,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.9';
       reviewMatrix: collectSubmissionReviewMatrixFromEditor()
     };
   }
-  var focusHighlightScope;
+  var submissionSaveQueue, focusHighlightScope;
   var init_autosave_and_editor = __esm({
     "src/modules/submissions-view/autosave-and-editor.ts"() {
       "use strict";
@@ -726,6 +727,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.9';
       init_editor_sync();
       init_submission_state();
       init_lifecycle();
+      submissionSaveQueue = Promise.resolve();
       focusHighlightScope = null;
     }
   });

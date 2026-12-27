@@ -551,7 +551,7 @@
     const w = window;
     const editor = document.getElementById("submission-entry-editor-panel");
     const state = editor?.querySelector("[data-submission-autosave-status]")?.dataset.state || "";
-    if (!editor || !["pending", "invalid", "error"].includes(state)) return true;
+    if (!editor || !["pending", "saving", "invalid", "error"].includes(state)) return true;
     const plan = w.RFUI.buildSubmissionEditSyncPlan(getSubmissionEditValues("sub-edit"));
     if (plan.ok) return true;
     showGlobalToast(plan.error, "error");
@@ -630,7 +630,6 @@
     let debounceScope = null;
     let debouncePending = false;
     let revision = 0;
-    let saveChain = Promise.resolve();
     let lastSavedSnapshot = JSON.stringify(getSubmissionEditValues("sub-edit"));
     const debounceMs = 650;
     const clearDebounce = () => {
@@ -659,9 +658,9 @@
       const currentSnapshot = JSON.stringify(values);
       incrementPendingSubmissionSaves();
       setStatus("saving", t("autoSaveSaving"));
-      saveChain = saveChain.catch(() => {
+      submissionSaveQueue = submissionSaveQueue.catch(() => {
       }).then(async () => {
-        if (autoSaveScope.aborted || !editCenter.isConnected || isHostDisposed()) return;
+        if (isHostDisposed()) return;
         if (currentSnapshot === lastSavedSnapshot) {
           if (requestedRevision === revision) setStatus("saved", t("autoSaveSaved"));
           return;
@@ -677,19 +676,19 @@
             validationError = error;
           }
         }, getSubmissionEditValues);
+        if (saved) lastSavedSnapshot = currentSnapshot;
         if (autoSaveScope.aborted || !editCenter.isConnected || isHostDisposed()) return;
-        if (!saved) {
-          setStatus("invalid", t("autoSaveInvalid"), validationError);
-          return;
-        }
-        lastSavedSnapshot = currentSnapshot;
         if (requestedRevision === revision) {
+          if (!saved) {
+            setStatus("invalid", t("autoSaveInvalid"), validationError);
+            return;
+          }
           setStatus("saved", t("autoSaveSaved"));
           renderSubmissionReviewPreview(sub, getSubmissionChecklistKeys(sub));
         }
       }).catch((error) => {
         console.error("Submission auto-save failed:", error);
-        setStatus("error", t("autoSaveFailed"), String(error?.message || error || ""));
+        if (requestedRevision === revision) setStatus("error", t("autoSaveFailed"), String(error?.message || error || ""));
         showGlobalToast(t("autoSaveFailed"), "error");
       }).finally(() => {
         decrementPendingSubmissionSaves();
@@ -737,7 +736,7 @@
     };
     setSubmissionAutoSaveCleanup(cleanupFn);
   }
-  var focusHighlightScope;
+  var submissionSaveQueue, focusHighlightScope;
   var init_autosave_and_editor = __esm({
     "src/modules/submissions-view/autosave-and-editor.ts"() {
       "use strict";
@@ -745,6 +744,7 @@
       init_editor_sync();
       init_submission_state();
       init_lifecycle();
+      submissionSaveQueue = Promise.resolve();
       focusHighlightScope = null;
     }
   });
