@@ -2,6 +2,8 @@
  * Zotero PaperFlow - English Core & Workspace Dictionary (Part 1)
  */
 export const EN_CORE: Record<string, string> = {
+  workspaceLoading: 'Loading manuscripts and submissions…',
+  workspaceLoadFailed: 'Unable to load the workspace. Reopen it to try again.',
   recoveryTitle: 'Conflict recovery',
   recoveryHelp: 'Compare saved drafts with the latest database. Choose each conflicting value, then preview all changes. Original drafts and a separate backup are kept.',
   recoveryRefresh: 'Refresh drafts', recoveryOpen: 'Compare', recoveryResolved: 'Recovered', recoveryEmpty: 'No conflict drafts found.',

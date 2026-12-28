@@ -31,6 +31,8 @@
     "src/modules/i18n/en-core.ts"() {
       "use strict";
       EN_CORE = {
+        workspaceLoading: "Loading manuscripts and submissions…",
+        workspaceLoadFailed: "Unable to load the workspace. Reopen it to try again.",
         recoveryTitle: "Conflict recovery",
         recoveryHelp: "Compare saved drafts with the latest database. Choose each conflicting value, then preview all changes. Original drafts and a separate backup are kept.",
         recoveryRefresh: "Refresh drafts",
@@ -667,6 +669,8 @@
     "src/modules/i18n/zh-core.ts"() {
       "use strict";
       ZH_CORE = {
+        workspaceLoading: "正在加载稿件和投稿记录…",
+        workspaceLoadFailed: "工作台加载失败。请重新打开工作台后重试。",
         recoveryTitle: "冲突恢复",
         recoveryHelp: "将已保存的草稿与最新数据库比较，逐字段选择，再预览全部变化。原草稿和独立的恢复前备份都会保留。",
         recoveryRefresh: "刷新草稿",

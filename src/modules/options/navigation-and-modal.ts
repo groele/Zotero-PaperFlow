@@ -59,20 +59,48 @@ declare function renderSubmissions(opts?: any): void;
 declare function renderSubmissionDetails(sub: any): void;
 declare function renderSettings(): Promise<void>;
 
+let pendingView: string | undefined;
+let loadPhase: 'loading' | 'ready' | 'failed' = 'ready';
+
+export function setWorkspacePhase(phase: typeof loadPhase): void {
+  loadPhase = phase;
+  const status = document.getElementById('workspace-load-status');
+  if (status) {
+    status.hidden = phase === 'ready';
+    status.setAttribute('role', phase === 'failed' ? 'alert' : 'status');
+    status.textContent = status.hidden ? '' : t(phase === 'failed' ? 'workspaceLoadFailed' : 'workspaceLoading');
+  }
+  document.querySelectorAll<HTMLElement>('.content-view').forEach(view => { view.inert = phase !== 'ready'; });
+}
+
+export function resumeWorkspaceNavigation(defaultView: string): void {
+  const selected = pendingView || defaultView;
+  pendingView = undefined;
+  // The initialization pass renders all active views after applying the language.
+  if (selected) selectView(selected);
+  setWorkspacePhase('ready');
+}
+
+function selectView(viewId: string): void {
+  document.querySelectorAll('.nav-item').forEach(nav => {
+    nav.classList.toggle('active', nav.getAttribute('data-view') === viewId);
+  });
+  document.querySelectorAll('.content-view').forEach(view => {
+    view.classList.toggle('active', view.id === viewId);
+  });
+}
+
 export function activateWorkspaceView(viewId: string): void {
-  const navItems = document.querySelectorAll('.nav-item');
-  const views = document.querySelectorAll('.content-view');
   const g = typeof window !== 'undefined' ? (window as any) : (globalThis as any);
   if (g.submissionAutoSaveCleanup && g.canLeaveSubmissionEditor?.() === false) return;
   if (viewId !== 'view-submissions') {
     try { g?.submissionAutoSaveCleanup?.(); } catch (_) {}
   }
-  navItems.forEach((nav: any) => {
-    nav.classList.toggle('active', nav.getAttribute('data-view') === viewId);
-  });
-  views.forEach((view: any) => {
-    view.classList.toggle('active', view.id === viewId);
-  });
+  selectView(viewId);
+  if (!g.db || loadPhase !== 'ready') {
+    pendingView = viewId;
+    return;
+  }
 
   const dirtyViews = window.RFUI?.getDirtyViewsSet?.();
   dirtyViews?.delete(viewId);

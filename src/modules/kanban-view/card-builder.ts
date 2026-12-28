@@ -171,6 +171,7 @@ export function bindKanbanCardBadges(
     const pItem = w._pendingZoteroLinkItem;
     if (!pItem) return;
     m.zoteroItemKey = pItem.key;
+    delete m.zoteroUnbound;
     m.zoteroLibraryID = pItem.libraryID ?? null;
     m.zoteroUri = pItem.zoteroUri;
     m.pdfUri = pItem.pdfUri;

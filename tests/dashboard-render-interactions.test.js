@@ -276,14 +276,16 @@ test('renderDashboard computes top KPI stat counters and renders prominent share
   assert.equal(gantt.children.length, 2, '2 pipeline cards rendered');
 });
 
-test("activateWorkspaceView switches views safely without ReferenceError on submissionAutoSaveCleanup", () => {
-  const { context, elements } = setupEnvironment();
-  assert.doesNotThrow(() => {
-    context.activateWorkspaceView("view-manuscripts");
-    context.activateWorkspaceView("view-submissions");
-    context.activateWorkspaceView("view-dashboard");
+for (const view of ['view-manuscripts', 'view-submissions']) {
+  test('early workspace navigation defers ' + view + ' without a caught render error', () => {
+    const {context} = setupEnvironment();
+    const errors = [];
+    context.console = {...console, error: (...args) => errors.push(args.map(String))};
+    context.activateWorkspaceView(view);
+    assert.deepEqual(errors, []);
+    assert.equal(context.db, null);
   });
-});
+}
 
 test("pipeline event cards provide the native action mount", () => {
   const { context, elements } = setupEnvironment();

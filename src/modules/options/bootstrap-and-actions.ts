@@ -1,8 +1,10 @@
+import { matchManuscripts } from '../item-binding.js';
 /**
  * Zotero PaperFlow - Workspace Initialization, Host Action Dispatcher & Cloud Sync Trigger
  */
 import {
-  activateWorkspaceView,
+  resumeWorkspaceNavigation,
+  setWorkspacePhase,
   showGlobalToast
 } from './navigation-and-modal.js';
 import { openSubmissionForEditing } from '../submissions-view/autosave-and-editor.js';
@@ -81,10 +83,12 @@ export function bindZoteroActionListeners(): void {
       pendingActionTimerScope?.abort('superseded');
       pendingActionTimerScope = scope.child();
       pendingActionTimerScope.setTimeout(() => {
-        const existingMan = (db?.manuscripts || []).find((m: any) =>
-          (m.zoteroItemKey && m.zoteroItemKey === detail.item.key) ||
-          (detail.item.doi && m.doi && m.doi.toLowerCase() === detail.item.doi.toLowerCase())
-        );
+        const { matches, needsLink } = matchManuscripts(db?.manuscripts || [], detail.item);
+        if (matches.length > 1 || needsLink) {
+          showGlobalToast(currentLanguage === 'zh' ? '请先在稿件工作台核对文献关联。' : 'Review item links in the manuscript workspace first.', 'info');
+          return;
+        }
+        const existingMan = matches[0];
         const existingSub = existingMan
           ? (db?.submissions || []).find((s: any) => s.manuscriptId === existingMan.id)
           : null;
@@ -127,7 +131,7 @@ export function bindZoteroActionListeners(): void {
   });
 
   scope.on(window, 'researchflow:prefs-updated', (e: any) => {
-    if (!e.detail) return;
+    if (!e.detail || !db) return;
     if (e.detail.language && (e.detail.language === 'zh' || e.detail.language === 'en')) {
       currentLanguage = e.detail.language;
       if (db?.settings?.profile) db.settings.profile.language = currentLanguage;
@@ -149,21 +153,31 @@ export function bindZoteroActionListeners(): void {
 }
 
 export async function initializeWorkspace(): Promise<void> {
-  if (!window.storage) {
-    console.error('Storage engine not loaded!');
-    return;
-  }
-
   bootstrapScope?.abort('reinit');
   const scope = createLifecycleScope();
   bootstrapScope = scope;
-
-  db = await window.storage.loadAll();
-  const normalizedStatuses = normalizeSubmissionStatuses(db);
-  const cleanedPublicationLinks = clearUnacceptedPublicationLinks(db);
-  const syncedManuscripts = syncManuscriptStatusesFromSubmissions(db);
-  if (normalizedStatuses || cleanedPublicationLinks || syncedManuscripts) {
-    await window.storage.saveAll(db);
+  currentLanguage = resolvePreferredLanguage();
+  setWorkspacePhase('loading');
+  try {
+    if (!window.storage) throw new Error('Storage engine not loaded');
+    const loaded = await window.storage.loadAll();
+    if (scope.aborted) return;
+    if (!Array.isArray(loaded?.manuscripts) || !Array.isArray(loaded?.submissions)) {
+      throw new Error('Incomplete workspace data');
+    }
+    const normalizedStatuses = normalizeSubmissionStatuses(loaded);
+    const cleanedPublicationLinks = clearUnacceptedPublicationLinks(loaded);
+    const syncedManuscripts = syncManuscriptStatusesFromSubmissions(loaded);
+    if (normalizedStatuses || cleanedPublicationLinks || syncedManuscripts) {
+      await window.storage.saveAll(loaded);
+      if (scope.aborted) return;
+    }
+    db = loaded;
+  } catch (error) {
+    if (scope.aborted) return;
+    setWorkspacePhase('failed');
+    console.error('[PaperFlow] Workspace load failed', error);
+    return;
   }
   currentLanguage = resolvePreferredLanguage();
   applyThemePreference(db?.settings?.profile?.theme);
@@ -183,9 +197,7 @@ export async function initializeWorkspace(): Promise<void> {
   const defaultTab = typeof ZoteroBridge !== 'undefined'
     ? ZoteroBridge.getPref('defaultView', 'view-dashboard')
     : 'view-dashboard';
-  if (defaultTab && defaultTab !== 'view-dashboard') {
-    activateWorkspaceView(defaultTab);
-  }
+  resumeWorkspaceNavigation(defaultTab);
 
   applyLanguage();
 

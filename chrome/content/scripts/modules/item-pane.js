@@ -8,6 +8,67 @@
  */
 "use strict";
 (() => {
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+  function hostZotero() {
+    if (typeof Zotero !== "undefined") return Zotero;
+    return typeof window !== "undefined" ? window.Zotero : void 0;
+  }
+  var normalized = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+  function matchManuscripts(records, item) {
+    const z = hostZotero();
+    const personal = libraryNumber(z?.Libraries?.userLibraryID ?? 1);
+    const id = libraryNumber(item?.libraryID);
+    const key = item?.key;
+    const exact = [], legacy = [], byDoi = [];
+    if (!id || !key) return { matches: [], needsLink: true };
+    const doi = normalized(item.doi ?? item.getField?.("DOI"));
+    for (const m of records) {
+      if (!m || m.zoteroUnbound) continue;
+      const scoped = m.zoteroLibraryID != null;
+      if (scoped && libraryNumber(m.zoteroLibraryID) !== id) continue;
+      if (m.zoteroItemKey === key) (scoped ? exact : legacy).push(m);
+      else if (m.zoteroItemKey === void 0 && (scoped || id === personal) && doi && normalized(m.doi) === doi) {
+        byDoi.push(m);
+      }
+    }
+    if (exact.length) return { matches: exact, needsLink: false };
+    if (legacy.length) {
+      const unique = libraryNumber(lookupBoundItem(z, key)?.libraryID) === id;
+      return { matches: unique ? legacy : [], needsLink: !unique };
+    }
+    return { matches: byDoi, needsLink: false };
+  }
+
   // src/modules/ui-utils/lifecycle.ts
   function createFallbackController() {
     let aborted = false;
@@ -280,7 +341,10 @@
         onItemChange: ({ body, item, setEnabled }) => {
           const target = host.getLiteratureItem?.(item) || item;
           const state = sectionStates.get(body);
-          if (state) state.itemKey = target?.key || null;
+          if (state) {
+            state.renderScope?.abort("item-changed");
+            state.itemKey = target?.key || null;
+          }
           setEnabled(Boolean(target));
         },
         onRender: async ({ doc, body, item, setSectionSummary }) => {
@@ -297,14 +361,7 @@
           const isReadOnly = Boolean(target.deleted || typeof target.isEditable === "function" && !target.isEditable());
           const db = host._cachedData || await host.loadDatabase();
           if (renderScope.aborted) return;
-          const targetKey = target.key;
-          const targetDoi = (typeof target.getField === "function" ? target.getField("DOI") : "") || "";
-          const allManuscripts = db.manuscripts || [];
-          const keyMatched = allManuscripts.filter((m) => m.zoteroItemKey && m.zoteroItemKey === targetKey);
-          const doiMatched = !keyMatched.length && targetDoi ? allManuscripts.filter(
-            (m) => m.zoteroItemKey === void 0 && !m.zoteroUnbound && m.doi && m.doi.toLowerCase() === targetDoi.toLowerCase()
-          ) : [];
-          const manuscripts = keyMatched.length ? keyMatched : doiMatched;
+          const { matches: manuscripts, needsLink } = matchManuscripts(db.manuscripts || [], target);
           const zh = isZhHostLocale(host);
           const count = manuscripts.length;
           setSectionSummary?.(count ? zh ? `${count} 个稿件管线` : `${count} pipeline(s)` : "");
@@ -356,7 +413,10 @@
               btnSyncNote.style.cssText = "font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid var(--border-primary, #cbd5e1); background:var(--fill-secondary, rgba(127,127,127,0.08)); color:var(--text-primary, #334155); font-weight:500;";
               const syncLabel = zh ? "📝 同步笔记" : "📝 Sync Note";
               btnSyncNote.textContent = syncLabel;
-              if (isReadOnly) {
+              if (count > 1) {
+                btnSyncNote.disabled = true;
+                btnSyncNote.textContent = zh ? "多个稿件关联，请在工作台核对" : "Multiple links. Review in workspace";
+              } else if (isReadOnly) {
                 btnSyncNote.disabled = true;
                 btnSyncNote.style.opacity = "0.5";
                 btnSyncNote.style.cursor = "not-allowed";
@@ -444,7 +504,7 @@
             emptyCard.style.cssText = "background:var(--fill-secondary, var(--background-secondary, rgba(127,127,127,0.04))); border:1px dashed var(--border-primary, var(--border-color, rgba(127,127,127,0.25))); border-radius:6px; padding:14px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:8px;";
             const emptyText = document.createElement("div");
             emptyText.style.cssText = "font-size:11px; color:var(--text-secondary, #64748b);";
-            emptyText.textContent = zh ? "此文献尚未关联论文稿件管线" : "No manuscript pipelines linked to this item";
+            emptyText.textContent = needsLink ? zh ? "无法确认旧关联所属的文库，请选择「关联现有稿件」重新绑定。" : "Library unclear. Choose Link Existing to reconnect the manuscript." : zh ? "此文献尚未关联论文稿件管线" : "No manuscript pipelines linked to this item";
             const btnRow = document.createElement("div");
             btnRow.style.cssText = "display:flex; gap:8px;";
             const createBtn = document.createElement("button");

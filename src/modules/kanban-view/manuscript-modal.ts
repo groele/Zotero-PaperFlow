@@ -198,6 +198,7 @@ export function openManuscriptModal(man: any = null, prefill: any = null): void 
       targetManuscript.doi = doi || null;
       targetManuscript.articleUrl = articleUrl || null;
       targetManuscript.zoteroItemKey = state.currentZoteroItemKey;
+      if (state.currentZoteroItemKey) delete targetManuscript.zoteroUnbound;
       targetManuscript.zoteroLibraryID = state.currentZoteroLibraryID;
       targetManuscript.zoteroUri = state.currentZoteroUri;
       targetManuscript.pdfUri = state.currentPdfUri;

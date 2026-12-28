@@ -71,6 +71,38 @@
     return `${authorStr} ${yearStr}. ${title}. ${journal ? journal + "." : ""}${doi ? " https://doi.org/" + doi : ""}`.trim();
   };
 
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
   // src/modules/academic-citation/items.ts
   var itemSelectUri = (item) => {
     if (!item) return "";
@@ -109,31 +141,7 @@
     if (!itemKey || typeof Zotero === "undefined" || !Zotero.Items) return null;
     const key = String(itemKey).trim();
     if (!key) return null;
-    if (libraryID !== null && libraryID !== void 0) {
-      try {
-        const item = Zotero.Items.getByLibraryAndKey(libraryID, key);
-        if (item) return getLiteratureItem(item);
-      } catch (_) {
-      }
-    }
-    const userLibID = Zotero.Libraries?.userLibraryID || 1;
-    try {
-      const item = Zotero.Items.getByLibraryAndKey(userLibID, key);
-      if (item) return getLiteratureItem(item);
-    } catch (_) {
-    }
-    try {
-      const allLibs = typeof Zotero.Libraries?.getAll === "function" ? Zotero.Libraries.getAll() : [];
-      for (const lib of allLibs) {
-        const libId = lib?.libraryID || lib?.id;
-        if (libId && libId !== userLibID) {
-          const item = Zotero.Items.getByLibraryAndKey(libId, key);
-          if (item) return getLiteratureItem(item);
-        }
-      }
-    } catch (_) {
-    }
-    return null;
+    return getLiteratureItem(lookupBoundItem(Zotero, key, libraryID));
   };
   var STATUS_TAG_MAP = {
     idea: "PaperFlow/01-选题大纲",

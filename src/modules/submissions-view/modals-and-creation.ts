@@ -1,3 +1,4 @@
+import { matchManuscripts } from '../item-binding.js';
 import { renderSubmissions } from './list-and-portals';
 import { renderSubmissionDetails } from './details-renderer';
 import { setSelectedSubmissionId } from './submission-state';
@@ -225,10 +226,12 @@ function setupActiveItemDetection(
           w.RFUI.setHTML(textEl, `📌 <strong>${escapeHTML(currentLanguage === 'zh' ? '检测到 Zotero 选中文献：' : 'Active Zotero item: ')}</strong>《${escapeHTML(activeItem.title)}》`);
           banner.style.display = 'flex';
           modalScope.on(quickBindBtn, 'click', () => {
-            const match = (db.manuscripts || []).find((m: any) =>
-              (m.zoteroItemKey && m.zoteroItemKey === activeItem.key) ||
-              (m.title && m.title.trim().toLowerCase() === activeItem.title.trim().toLowerCase())
-            );
+            const { matches, needsLink } = matchManuscripts(db?.manuscripts || [], activeItem);
+            if (matches.length > 1 || needsLink) {
+              showGlobalToast(currentLanguage === 'zh' ? '请先在稿件工作台核对文献关联。' : 'Review item links in the manuscript workspace first.', 'info');
+              return;
+            }
+            const match = matches[0];
             if (match && manuscriptSelect) {
               manuscriptSelect.value = match.id;
               if (newManuscriptPanel) newManuscriptPanel.hidden = true;

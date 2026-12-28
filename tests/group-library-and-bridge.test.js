@@ -251,3 +251,27 @@ test('showAcceptanceCelebration respects enableAcceptanceCelebration preference'
   sandbox.showAcceptanceCelebration({ manuscriptId: 'm1', title: 'Test Paper' });
   assert.equal(celebrationRendered, false, 'Celebration animation must be skipped when enableAcceptanceCelebration is false');
 });
+
+test('host and bridge refuse ambiguous key-only lookups and never fall back from an explicit library',()=>{
+  const {context} = require('./readonly-host').createHostContext()
+  const z=context.Zotero
+  const item = libraryID=>({libraryID,key:'SAMEKEY',isRegularItem:()=>true})
+  const personal=item(1), group=item(42)
+  z.Libraries={userLibraryID:1,getAll:()=>[{id:1},{id:42}]}
+  z.Items.getByLibraryAndKey=id=>id===1?personal:id===42?group:null
+  const sandbox = {window:{Zotero:z},globalThis:{}}
+  vm.runInNewContext(bridgeSource,sandbox)
+  const resolve=sandbox.globalThis.ZoteroBridge.resolveZoteroItem
+  for (const lookup of [(id)=>z.ResearchFlow.findItemByKey('SAMEKEY',id),(id)=>resolve(z,'SAMEKEY',id)]) {
+    assert.equal(lookup(73),null)
+    assert.equal(lookup(undefined),null)
+    assert.equal(lookup(0),null)
+    assert.equal(lookup('42'),group)
+    assert.equal(lookup(1),personal)
+  }
+  z.Items.getByLibraryAndKey=id=>id===1?personal:(()=>{throw Error('unavailable')})()
+  assert.equal(resolve(z,'SAMEKEY'),null)
+  assert.equal(resolve(z,'SAMEKEY',42),null)
+  z.Items.getByLibraryAndKey=()=>personal
+  assert.equal(resolve(z,'SAMEKEY',42),null)
+})

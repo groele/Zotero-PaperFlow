@@ -8,44 +8,52 @@
  */
 "use strict";
 (() => {
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+
   // src/modules/zotero-bridge/resolver.ts
   function resolveZoteroItem(zotero, itemKey, libraryID = null) {
     if (!zotero || !itemKey) return null;
     const key = String(itemKey).trim();
     if (!key) return null;
-    if (typeof zotero.ResearchFlow?.findItemByKey === "function") {
-      try {
-        const it = zotero.ResearchFlow.findItemByKey(key, libraryID);
-        if (it) return it;
-      } catch (_) {
-      }
-    }
-    if (!zotero.Items?.getByLibraryAndKey) return null;
-    if (libraryID !== null && libraryID !== void 0) {
-      try {
-        const it = zotero.Items.getByLibraryAndKey(libraryID, key);
-        if (it) return it;
-      } catch (_) {
-      }
-    }
-    const userLibID = zotero.Libraries?.userLibraryID || 1;
+    if (typeof zotero.ResearchFlow?.findItemByKey !== "function") return lookupBoundItem(zotero, key, libraryID);
     try {
-      const it = zotero.Items.getByLibraryAndKey(userLibID, key);
-      if (it) return it;
-    } catch (_) {
+      const item = zotero.ResearchFlow.findItemByKey(key, libraryID);
+      if (!item || item.key !== key) return null;
+      if (libraryID != null && (!libraryNumber(libraryID) || libraryNumber(item.libraryID) !== libraryNumber(libraryID))) return null;
+      return item;
+    } catch {
+      return null;
     }
-    try {
-      const allLibs = typeof zotero.Libraries?.getAll === "function" ? zotero.Libraries.getAll() : [];
-      for (const lib of allLibs) {
-        const libId = lib?.libraryID || lib?.id;
-        if (libId && libId !== userLibID) {
-          const it = zotero.Items.getByLibraryAndKey(libId, key);
-          if (it) return it;
-        }
-      }
-    } catch (_) {
-    }
-    return null;
   }
 
   // src/modules/zotero-bridge/messenger.ts
@@ -568,6 +576,7 @@
             doi: item.doi || "",
             articleUrl: item.url || "",
             zoteroItemKey: item.key || "",
+            zoteroLibraryID: item.libraryID ?? null,
             zoteroUri: item.zoteroUri || "",
             pdfUri: item.pdfUri || "",
             citekey: item.citekey || "",
@@ -615,6 +624,7 @@ ${options.excerpt}
             doi: options.item?.doi || "",
             articleUrl: options.pdfLink || options.item?.url || "",
             zoteroItemKey: options.item?.key || "",
+            zoteroLibraryID: options.item?.libraryID ?? null,
             zoteroUri: options.item?.zoteroUri || "",
             pdfUri: options.pdfLink || options.item?.pdfUri || "",
             citekey: options.item?.citekey || "",
@@ -650,6 +660,7 @@ ${summary}${colItems.length > 5 ? "\n..." : ""}`,
             authors: "",
             doi: "",
             zoteroItemKey: colItems[0]?.key || "",
+            zoteroLibraryID: colItems[0]?.libraryID ?? null,
             zoteroUri: colItems[0]?.zoteroUri || "",
             pdfUri: colItems[0]?.pdfUri || "",
             status: "idea"

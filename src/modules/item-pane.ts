@@ -1,3 +1,4 @@
+import { matchManuscripts } from './item-binding.js';
 /**
  * Zotero PaperFlow - Web Components ItemPane Section
  * Encapsulates the literature item pane section registration,
@@ -86,7 +87,10 @@ export function registerItemPaneSection(host: any): string | null {
       onItemChange: ({ body, item, setEnabled }: any) => {
         const target = host.getLiteratureItem?.(item) || item;
         const state = sectionStates.get(body);
-        if (state) state.itemKey = target?.key || null;
+        if (state) {
+          state.renderScope?.abort('item-changed');
+          state.itemKey = target?.key || null;
+        }
         setEnabled(Boolean(target));
       },
       onRender: async ({ doc, body, item, setSectionSummary }: any) => {
@@ -105,18 +109,7 @@ export function registerItemPaneSection(host: any): string | null {
 
         const db = host._cachedData || await host.loadDatabase();
         if (renderScope.aborted) return;
-        const targetKey = target.key;
-        const targetDoi = (typeof target.getField === 'function' ? target.getField('DOI') : '') || '';
-
-        // Find linked manuscripts (zoteroItemKey takes precedence; unbound items do not match via DOI)
-        const allManuscripts = db.manuscripts || [];
-        const keyMatched = allManuscripts.filter((m: any) => m.zoteroItemKey && m.zoteroItemKey === targetKey);
-        const doiMatched = !keyMatched.length && targetDoi
-          ? allManuscripts.filter((m: any) =>
-              m.zoteroItemKey === undefined && !m.zoteroUnbound && m.doi && m.doi.toLowerCase() === targetDoi.toLowerCase()
-            )
-          : [];
-        const manuscripts = keyMatched.length ? keyMatched : doiMatched;
+        const { matches: manuscripts, needsLink } = matchManuscripts(db.manuscripts || [], target);
 
         const zh = isZhHostLocale(host);
         const count = manuscripts.length;
@@ -181,7 +174,10 @@ export function registerItemPaneSection(host: any): string | null {
             btnSyncNote.style.cssText = 'font-size:11px; padding:3px 8px; border-radius:4px; border:1px solid var(--border-primary, #cbd5e1); background:var(--fill-secondary, rgba(127,127,127,0.08)); color:var(--text-primary, #334155); font-weight:500;';
             const syncLabel = zh ? '📝 同步笔记' : '📝 Sync Note';
             btnSyncNote.textContent = syncLabel;
-            if (isReadOnly) {
+            if (count > 1) {
+              btnSyncNote.disabled = true;
+              btnSyncNote.textContent = zh ? '多个稿件关联，请在工作台核对' : 'Multiple links. Review in workspace';
+            } else if (isReadOnly) {
               btnSyncNote.disabled = true;
               btnSyncNote.style.opacity = '0.5';
               btnSyncNote.style.cursor = 'not-allowed';
@@ -271,7 +267,9 @@ export function registerItemPaneSection(host: any): string | null {
 
           const emptyText = document.createElement('div');
           emptyText.style.cssText = 'font-size:11px; color:var(--text-secondary, #64748b);';
-          emptyText.textContent = zh ? '此文献尚未关联论文稿件管线' : 'No manuscript pipelines linked to this item';
+          emptyText.textContent = needsLink
+            ? (zh ? '无法确认旧关联所属的文库，请选择「关联现有稿件」重新绑定。' : 'Library unclear. Choose Link Existing to reconnect the manuscript.')
+            : (zh ? '此文献尚未关联论文稿件管线' : 'No manuscript pipelines linked to this item');
 
           const btnRow = document.createElement('div');
           btnRow.style.cssText = 'display:flex; gap:8px;';

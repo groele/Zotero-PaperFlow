@@ -434,7 +434,7 @@
   }
 
   // src/config.ts
-  var DEFAULT_VERSION = "17.0.11";
+  var DEFAULT_VERSION = "17.0.12";
 
   // src/backup/privacy.ts
   var privateKey = /^(?:__proto__|constructor|prototype|_github_sha|_webdav_etag|pat|pass|passphrase|credentials?|.*(?:secret|token|password|api[_-]?key|authorization|private[_-]?key))$/i;

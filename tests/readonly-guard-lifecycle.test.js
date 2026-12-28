@@ -52,7 +52,7 @@ test('Zotero.PaperFlow alias is exported and equivalent to Zotero.ResearchFlow',
 test('syncManuscriptToChildNote selects active round and renders status badges and modern timeline dates', async () => {
   const initialDb = {
     manuscripts: [
-      { id: 'm1', title: 'Multi-Round Paper', zoteroItemKey: 'ITEM1', status: 'revision' }
+      { id: 'm1', title: 'Multi-Round Paper', zoteroItemKey: 'ITEM1', zoteroLibraryID: 1, status: 'revision' }
     ],
     submissions: [
       {
@@ -240,7 +240,7 @@ test('standalone index.js bundles ItemPane and ArchitectureGuard without externa
       Items: { get: () => null },
       ItemPaneManager: { registerSection: (def) => { registeredSections.push(def); return def.paneID; }, unregisterSection() {} },
     },
-    IOUtils: { exists: async () => true, readUTF8: async () => JSON.stringify({ manuscripts: [{ id: 'm1', title: 'Host Paper', zoteroItemKey: 'K1', status: 'drafting' }], submissions: [] }), writeUTF8: async () => {} },
+    IOUtils: { exists: async () => true, readUTF8: async () => JSON.stringify({ manuscripts: [{ id: 'm1', title: 'Host Paper', zoteroItemKey: 'K1', zoteroLibraryID: 1, status: 'drafting' }], submissions: [] }), writeUTF8: async () => {} },
     PathUtils: { join: (...p) => p.join('/') }
   });
   vm.runInContext(indexSource, context);

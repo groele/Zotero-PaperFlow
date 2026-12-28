@@ -1,3 +1,4 @@
+import { lookupBoundItem } from '../item-binding.js';
 /**
  * Zotero PaperFlow - Literature Item & Asset Serialization
  */
@@ -43,34 +44,7 @@ export const findItemByKey = (itemKey: string, libraryID: any = null): any => {
   const key = String(itemKey).trim();
   if (!key) return null;
 
-  // 1. Explicit libraryID lookup
-  if (libraryID !== null && libraryID !== undefined) {
-    try {
-      const item = Zotero.Items.getByLibraryAndKey(libraryID, key);
-      if (item) return getLiteratureItem(item);
-    } catch (_) {}
-  }
-
-  // 2. User personal library lookup
-  const userLibID = Zotero.Libraries?.userLibraryID || 1;
-  try {
-    const item = Zotero.Items.getByLibraryAndKey(userLibID, key);
-    if (item) return getLiteratureItem(item);
-  } catch (_) {}
-
-  // 3. Fallback: Search all registered libraries (including group libraries)
-  try {
-    const allLibs = typeof Zotero.Libraries?.getAll === 'function' ? Zotero.Libraries.getAll() : [];
-    for (const lib of allLibs) {
-      const libId = lib?.libraryID || lib?.id;
-      if (libId && libId !== userLibID) {
-        const item = Zotero.Items.getByLibraryAndKey(libId, key);
-        if (item) return getLiteratureItem(item);
-      }
-    }
-  } catch (_) {}
-
-  return null;
+  return getLiteratureItem(lookupBoundItem(Zotero, key, libraryID));
 };
 
 export const STATUS_TAG_MAP: Record<string, string> = {

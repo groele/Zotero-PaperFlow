@@ -1339,6 +1339,73 @@
     }
   });
 
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+  function hostZotero() {
+    if (typeof Zotero !== "undefined") return Zotero;
+    return typeof window !== "undefined" ? window.Zotero : void 0;
+  }
+  function matchManuscripts(records, item) {
+    const z = hostZotero();
+    const personal = libraryNumber(z?.Libraries?.userLibraryID ?? 1);
+    const id = libraryNumber(item?.libraryID);
+    const key = item?.key;
+    const exact = [], legacy = [], byDoi = [];
+    if (!id || !key) return { matches: [], needsLink: true };
+    const doi = normalized(item.doi ?? item.getField?.("DOI"));
+    for (const m of records) {
+      if (!m || m.zoteroUnbound) continue;
+      const scoped = m.zoteroLibraryID != null;
+      if (scoped && libraryNumber(m.zoteroLibraryID) !== id) continue;
+      if (m.zoteroItemKey === key) (scoped ? exact : legacy).push(m);
+      else if (m.zoteroItemKey === void 0 && (scoped || id === personal) && doi && normalized(m.doi) === doi) {
+        byDoi.push(m);
+      }
+    }
+    if (exact.length) return { matches: exact, needsLink: false };
+    if (legacy.length) {
+      const unique = libraryNumber(lookupBoundItem(z, key)?.libraryID) === id;
+      return { matches: unique ? legacy : [], needsLink: !unique };
+    }
+    return { matches: byDoi, needsLink: false };
+  }
+  var normalized;
+  var init_item_binding = __esm({
+    "src/modules/item-binding.ts"() {
+      "use strict";
+      normalized = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+    }
+  });
+
   // src/modules/submissions-view/modals-and-creation.ts
   function openTransferSubmissionModal(sourceSub) {
     const w = window;
@@ -1524,9 +1591,12 @@
             w.RFUI.setHTML(textEl, `📌 <strong>${escapeHTML(currentLanguage === "zh" ? "检测到 Zotero 选中文献：" : "Active Zotero item: ")}</strong>《${escapeHTML(activeItem.title)}》`);
             banner.style.display = "flex";
             modalScope.on(quickBindBtn, "click", () => {
-              const match = (db.manuscripts || []).find(
-                (m) => m.zoteroItemKey && m.zoteroItemKey === activeItem.key || m.title && m.title.trim().toLowerCase() === activeItem.title.trim().toLowerCase()
-              );
+              const { matches, needsLink } = matchManuscripts(db?.manuscripts || [], activeItem);
+              if (matches.length > 1 || needsLink) {
+                showGlobalToast(currentLanguage === "zh" ? "请先在稿件工作台核对文献关联。" : "Review item links in the manuscript workspace first.", "info");
+                return;
+              }
+              const match = matches[0];
               if (match && manuscriptSelect) {
                 manuscriptSelect.value = match.id;
                 if (newManuscriptPanel) newManuscriptPanel.hidden = true;
@@ -1652,6 +1722,7 @@
   var init_modals_and_creation = __esm({
     "src/modules/submissions-view/modals-and-creation.ts"() {
       "use strict";
+      init_item_binding();
       init_list_and_portals();
       init_details_renderer();
       init_submission_state();

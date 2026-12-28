@@ -1,3 +1,4 @@
+import { matchManuscripts } from './item-binding.js';
 /**
  * Zotero PaperFlow - Architecture Guards & Cloud Sync Module
  * Encapsulates read-only & trash protection guards, child note cloud sync,
@@ -145,23 +146,12 @@ async function writeManuscriptNote(host: any, target: any, manuscript: any) {
   try {
     const db = await host.loadDatabase();
     if (host?._disposed || isHostDisposed() || !isItemEditableAndActive(target)) return null;
-    let targetMan = manuscript;
-    if (!targetMan) {
-      const manuscripts = db.manuscripts || [];
-      targetMan = manuscripts.find((m: any) => m.zoteroItemKey && m.zoteroItemKey === target.key);
-      if (!targetMan) {
-        const targetDoi = (target.getField?.('DOI') || '').trim().toLowerCase();
-        if (targetDoi) {
-          targetMan = manuscripts.find((m: any) =>
-            m.zoteroItemKey === undefined &&
-            !m.zoteroUnbound &&
-            m.doi &&
-            String(m.doi).trim().toLowerCase() === targetDoi
-          );
-        }
-      }
-    }
-    if (!targetMan) return null;
+    const { matches } = matchManuscripts(db.manuscripts || [], target);
+    if (matches.length !== 1) return null;
+    const targetMan = matches[0];
+    // The card may have been reassigned, unlinked or deleted while the write was queued.
+    if (manuscript && (!manuscript.id || manuscript.id !== targetMan.id ||
+        !matchManuscripts([manuscript], target).matches.length)) return null;
 
     const meta = (host?.serializeLiteratureItem ? host.serializeLiteratureItem(target) : null)
       || ((typeof RFAcademicCitation !== 'undefined' && RFAcademicCitation.serializeLiteratureItem) ? RFAcademicCitation.serializeLiteratureItem(target) : null)

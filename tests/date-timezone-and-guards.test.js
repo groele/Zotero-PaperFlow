@@ -165,7 +165,7 @@ test('P1: syncManuscriptToChildNote prioritizes zoteroItemKey, skips unbound DOI
   const db = {
     manuscripts: [
       { id: 'm_unbound', title: 'Unbound Old', zoteroItemKey: null, doi: '10.1000/shared', status: 'revision' },
-      { id: 'm_bound', title: 'Bound Current', zoteroItemKey: 'ITEM_KEY', doi: '10.1000/other', status: 'submitted' }
+      { id: 'm_bound', title: 'Bound Current', zoteroItemKey: 'ITEM_KEY', zoteroLibraryID: 1, doi: '10.1000/other', status: 'submitted' }
     ],
     submissions: [
       { id: 'sub1', manuscriptId: 'm_bound', targetJournal: 'Journal R1', round: 1, status: 'rejected', createdAt: '2026-01-01T12:00:00.000Z' },

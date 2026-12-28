@@ -65,6 +65,8 @@ function noteFixture() {
     getNotes: () => ctx.savedNotes.map((_, i) => i), getAttachments: () => [], getCreators: () => [],
     getField: () => 'Test Paper' };
   ctx.context.Zotero.Items.get = i => ctx.savedNotes[i];
+  ctx.context.Zotero.Libraries = {userLibraryID:1,getAll:()=>[{id:1}]};
+  ctx.context.Zotero.Items.getByLibraryAndKey = (id,key) => id === item.libraryID && key === item.key ? item : null;
   function child(html, tagged = true) {
     return { isNote: () => true, isEditable: () => true, parentItemID: 1, libraryID: 1,
       hasTag: name => tagged && name === 'ResearchFlow', getNote: () => html,
@@ -105,3 +107,65 @@ test('note sync rechecks the parent after loading metadata and rolls back a fail
   assert.equal(await pending, null);
   assert.equal(saves, 1);
 });
+
+test('sync selects the exact library and key independent of order and rejects stale explicit selections', async () => {
+  const { context, item, sync, savedNotes } = noteFixture()
+  const host = context.Zotero.ResearchFlow
+  const own = {id:'own',zoteroItemKey:item.key,zoteroLibraryID:'1',title:'Right manuscript'}
+  const other = {...own,id:'other',zoteroLibraryID:42,title:'Other library'}
+  const legacy = {id:'old',zoteroItemKey:item.key,title:'Old manuscript'}
+  for (const manuscripts of [[other,legacy,own],[own,other]]) {
+    host.loadDatabase = async () => ({manuscripts})
+    const note = await sync()
+    assert.match(note.getNote(), /Right manuscript/)
+    assert.doesNotMatch(note.getNote(), /Other library|Old manuscript/)
+    savedNotes.length = 0
+    assert.equal(await host.syncManuscriptToChildNote(item,other),null)
+  }
+  host.loadDatabase = async () => ({manuscripts:[{...own,zoteroLibraryID:42}]})
+  assert.equal(await host.syncManuscriptToChildNote(item,own),null)
+  assert.equal(savedNotes.length,0)
+})
+
+test('sync refuses ambiguous keys, ambiguous DOI, malformed IDs and unbound or foreign DOI matches',async()=>{
+  const {context,item,sync,savedNotes}=noteFixture()
+  item.getField = field => field === 'DOI' ? '10.1000/Shared' : 'Article'
+  const key = {id:'a',zoteroItemKey:item.key,title:'A',zoteroLibraryID:1}
+  const doi = {id:'d',doi:'10.1000/shared',title:'DOI'}
+  for(const manuscripts of [
+    [key,{...key,id:'b'}],[doi,{...doi,id:'d2'}],[{...doi,zoteroLibraryID:2}],
+    [{...doi,zoteroUnbound:true}],[{...key,zoteroUnbound:true}],
+    ...[0,'NaN',false,'',-1,[]].map(zoteroLibraryID=>[{...key,zoteroLibraryID}])
+  ]){
+    context.Zotero.ResearchFlow.loadDatabase=async()=>({manuscripts})
+    assert.equal(await sync(),null)
+  }
+  assert.equal(savedNotes.length,0)
+  context.Zotero.ResearchFlow.loadDatabase=async()=>({manuscripts:[doi]})
+  assert.match((await sync()).getNote(),/DOI/)
+})
+
+test('legacy bindings require a unique library match even on a direct item-pane sync',async()=>{
+  const {context,item,sync,savedNotes}=noteFixture()
+  const group = {...item,libraryID:77}
+  context.Zotero.Libraries={userLibraryID:1,getAll:()=>[{id:1},{id:77}]}
+  context.Zotero.Items.getByLibraryAndKey=id=>id===1?item:group
+  assert.equal(await sync(),null)
+  assert.equal(savedNotes.length,0)
+  context.Zotero.Items.getByLibraryAndKey=id=>id===1?null:group
+  assert.equal(await sync(),null)
+  assert.ok(await context.Zotero.ResearchFlow.syncManuscriptToChildNote(group))
+})
+
+test('a legacy key needs complete library enumeration and a readable item table',async()=>{
+  const {context,sync,savedNotes}=noteFixture()
+  const z=context.Zotero
+  for(const getAll of [undefined,()=>null,()=>[],()=>{throw Error('busy')}]){
+    z.Libraries.getAll=getAll
+    assert.equal(await sync(),null)
+  }
+  z.Libraries.getAll=()=>[{id:1}]
+  delete z.Items.getByLibraryAndKey
+  assert.equal(await sync(),null)
+  assert.equal(savedNotes.length,0)
+})

@@ -24,9 +24,7 @@ import {
 } from './options/bootstrap-and-actions.js';
 
 bindZoteroActionListeners();
-document.addEventListener('DOMContentLoaded', () => {
-  initializeWorkspace();
-});
+document.addEventListener('DOMContentLoaded', initializeWorkspace, { once: true });
 bindModalAndNavListeners();
 
 const optionsExports = {

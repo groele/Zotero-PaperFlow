@@ -8,6 +8,67 @@
  */
 "use strict";
 (() => {
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+  function hostZotero() {
+    if (typeof Zotero !== "undefined") return Zotero;
+    return typeof window !== "undefined" ? window.Zotero : void 0;
+  }
+  var normalized = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+  function matchManuscripts(records, item) {
+    const z = hostZotero();
+    const personal = libraryNumber(z?.Libraries?.userLibraryID ?? 1);
+    const id = libraryNumber(item?.libraryID);
+    const key = item?.key;
+    const exact = [], legacy = [], byDoi = [];
+    if (!id || !key) return { matches: [], needsLink: true };
+    const doi = normalized(item.doi ?? item.getField?.("DOI"));
+    for (const m of records) {
+      if (!m || m.zoteroUnbound) continue;
+      const scoped = m.zoteroLibraryID != null;
+      if (scoped && libraryNumber(m.zoteroLibraryID) !== id) continue;
+      if (m.zoteroItemKey === key) (scoped ? exact : legacy).push(m);
+      else if (m.zoteroItemKey === void 0 && (scoped || id === personal) && doi && normalized(m.doi) === doi) {
+        byDoi.push(m);
+      }
+    }
+    if (exact.length) return { matches: exact, needsLink: false };
+    if (legacy.length) {
+      const unique = libraryNumber(lookupBoundItem(z, key)?.libraryID) === id;
+      return { matches: unique ? legacy : [], needsLink: !unique };
+    }
+    return { matches: byDoi, needsLink: false };
+  }
+
   // src/modules/academic-citation/formatters.ts
   var extractCiteKey = (target) => {
     if (!target) return "";
@@ -109,31 +170,7 @@
     if (!itemKey || typeof Zotero === "undefined" || !Zotero.Items) return null;
     const key = String(itemKey).trim();
     if (!key) return null;
-    if (libraryID !== null && libraryID !== void 0) {
-      try {
-        const item = Zotero.Items.getByLibraryAndKey(libraryID, key);
-        if (item) return getLiteratureItem(item);
-      } catch (_) {
-      }
-    }
-    const userLibID = Zotero.Libraries?.userLibraryID || 1;
-    try {
-      const item = Zotero.Items.getByLibraryAndKey(userLibID, key);
-      if (item) return getLiteratureItem(item);
-    } catch (_) {
-    }
-    try {
-      const allLibs = typeof Zotero.Libraries?.getAll === "function" ? Zotero.Libraries.getAll() : [];
-      for (const lib of allLibs) {
-        const libId = lib?.libraryID || lib?.id;
-        if (libId && libId !== userLibID) {
-          const item = Zotero.Items.getByLibraryAndKey(libId, key);
-          if (item) return getLiteratureItem(item);
-        }
-      }
-    } catch (_) {
-    }
-    return null;
+    return getLiteratureItem(lookupBoundItem(Zotero, key, libraryID));
   };
   var STATUS_TAG_MAP = {
     idea: "PaperFlow/01-选题大纲",
@@ -530,20 +567,10 @@
     try {
       const db = await host.loadDatabase();
       if (host?._disposed || isHostDisposed() || !isItemEditableAndActive(target)) return null;
-      let targetMan = manuscript;
-      if (!targetMan) {
-        const manuscripts = db.manuscripts || [];
-        targetMan = manuscripts.find((m) => m.zoteroItemKey && m.zoteroItemKey === target.key);
-        if (!targetMan) {
-          const targetDoi = (target.getField?.("DOI") || "").trim().toLowerCase();
-          if (targetDoi) {
-            targetMan = manuscripts.find(
-              (m) => m.zoteroItemKey === void 0 && !m.zoteroUnbound && m.doi && String(m.doi).trim().toLowerCase() === targetDoi
-            );
-          }
-        }
-      }
-      if (!targetMan) return null;
+      const { matches } = matchManuscripts(db.manuscripts || [], target);
+      if (matches.length !== 1) return null;
+      const targetMan = matches[0];
+      if (manuscript && (!manuscript.id || manuscript.id !== targetMan.id || !matchManuscripts([manuscript], target).matches.length)) return null;
       const meta = (host?.serializeLiteratureItem ? host.serializeLiteratureItem(target) : null) || (typeof RFAcademicCitation !== "undefined" && RFAcademicCitation.serializeLiteratureItem ? RFAcademicCitation.serializeLiteratureItem(target) : null) || {};
       const statusMap = {
         idea: "选题萌芽",

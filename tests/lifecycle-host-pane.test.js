@@ -227,7 +227,7 @@ test('ItemPaneSection aborts prior render listeners on re-render and onDestroy',
   };
   const body = Object.assign(makeEventTarget('pane-body'), { ownerDocument: doc });
   body.append = (...nodes) => { body.children.push(...nodes); };
-  const item = { key: 'ITEM1', getField: () => 'My Paper' };
+  const item = { key: 'ITEM1', libraryID: 1, getField: () => 'My Paper' };
   const host = {
     addonId: 'zotero-paperflow@groele.org',
     CHROME_ROOT: 'chrome://researchflow/content/',
@@ -236,7 +236,10 @@ test('ItemPaneSection aborts prior render listeners on re-render and onDestroy',
     unregisterDataListener() {},
     async loadDatabase() {
       return {
-        manuscripts: [{ id: 'm1', title: 'My Paper', status: 'under_review', zoteroItemKey: 'ITEM1' }],
+        manuscripts: [
+          { id: 'foreign', title: 'Wrong library', status: 'accepted', zoteroItemKey: 'ITEM1', zoteroLibraryID: 2 },
+          { id: 'm1', title: 'My Paper', status: 'under_review', zoteroItemKey: 'ITEM1', zoteroLibraryID: 1 }
+        ],
         submissions: []
       };
     },
@@ -258,6 +261,8 @@ test('ItemPaneSection aborts prior render listeners on re-render and onDestroy',
 
   registered.onInit({ doc, body, item, refresh: () => {} });
   await registered.onRender({ body, item, setSectionSummary() {} });
+  assert.ok(created.some(el => el.textContent === 'My Paper'));
+  assert.ok(!created.some(el => el.textContent === 'Wrong library'));
   const firstClickTargets = created.filter((el) => el.listenerCount('click') > 0);
   assert.ok(firstClickTargets.length >= 1);
 
@@ -267,6 +272,13 @@ test('ItemPaneSection aborts prior render listeners on re-render and onDestroy',
   const secondClickTargets = created.filter((el) => el.listenerCount('click') > 0);
   assert.ok(secondClickTargets.length >= 1);
 
+  const pending = registered.onRender({body,item,setSectionSummary(){ assert.fail('stale render updated summary') }});
+  const groupItem = {...item, libraryID:2};
+  registered.onItemChange({body,item:groupItem,setEnabled(){}});
+  await pending;
+  assert.ok(!created.some(el => el.textContent === 'Wrong library'));
+  await registered.onRender({body,item:groupItem,setSectionSummary(){}});
+  assert.ok(created.some(el => el.textContent === 'Wrong library'));
   registered.onDestroy({ body });
   created.forEach((el) => assert.equal(el.listenerCount('click'), 0));
 });

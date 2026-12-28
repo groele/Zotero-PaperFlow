@@ -52,6 +52,7 @@ export function handleHostNavigation(this: any, options: any): void {
           doi: item.doi || '',
           articleUrl: item.url || '',
           zoteroItemKey: item.key || '',
+          zoteroLibraryID: item.libraryID ?? null,
           zoteroUri: item.zoteroUri || '',
           pdfUri: item.pdfUri || '',
           citekey: item.citekey || '',
@@ -103,6 +104,7 @@ export function handleHostNavigation(this: any, options: any): void {
           doi: options.item?.doi || '',
           articleUrl: options.pdfLink || options.item?.url || '',
           zoteroItemKey: options.item?.key || '',
+          zoteroLibraryID: options.item?.libraryID ?? null,
           zoteroUri: options.item?.zoteroUri || '',
           pdfUri: options.pdfLink || options.item?.pdfUri || '',
           citekey: options.item?.citekey || '',
@@ -140,6 +142,7 @@ export function handleHostNavigation(this: any, options: any): void {
           authors: '',
           doi: '',
           zoteroItemKey: colItems[0]?.key || '',
+          zoteroLibraryID: colItems[0]?.libraryID ?? null,
           zoteroUri: colItems[0]?.zoteroUri || '',
           pdfUri: colItems[0]?.pdfUri || '',
           status: 'idea'

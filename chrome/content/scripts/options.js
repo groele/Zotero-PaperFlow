@@ -6,7 +6,7 @@
  * Target runtime: Gecko 153+ / Firefox 140+ (minify: false for Error Console audit)
  * ----------------------------------------------------------------------------------
  */
-const RF_OPTIONS_RENDER_VERSION = '17.0.11';
+const RF_OPTIONS_RENDER_VERSION = '17.0.12';
 "use strict";
 (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -31,7 +31,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
   var init_config = __esm({
     "src/config.ts"() {
       "use strict";
-      DEFAULT_VERSION = "17.0.11";
+      DEFAULT_VERSION = "17.0.12";
     }
   });
 
@@ -375,9 +375,33 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
   function getModalAbortSignal() {
     return getModalLifecycleScope().signal;
   }
+  function setWorkspacePhase(phase) {
+    loadPhase = phase;
+    const status = document.getElementById("workspace-load-status");
+    if (status) {
+      status.hidden = phase === "ready";
+      status.setAttribute("role", phase === "failed" ? "alert" : "status");
+      status.textContent = status.hidden ? "" : t(phase === "failed" ? "workspaceLoadFailed" : "workspaceLoading");
+    }
+    document.querySelectorAll(".content-view").forEach((view) => {
+      view.inert = phase !== "ready";
+    });
+  }
+  function resumeWorkspaceNavigation(defaultView) {
+    const selected = pendingView || defaultView;
+    pendingView = void 0;
+    if (selected) selectView(selected);
+    setWorkspacePhase("ready");
+  }
+  function selectView(viewId) {
+    document.querySelectorAll(".nav-item").forEach((nav) => {
+      nav.classList.toggle("active", nav.getAttribute("data-view") === viewId);
+    });
+    document.querySelectorAll(".content-view").forEach((view) => {
+      view.classList.toggle("active", view.id === viewId);
+    });
+  }
   function activateWorkspaceView(viewId) {
-    const navItems = document.querySelectorAll(".nav-item");
-    const views = document.querySelectorAll(".content-view");
     const g3 = typeof window !== "undefined" ? window : globalThis;
     if (g3.submissionAutoSaveCleanup && g3.canLeaveSubmissionEditor?.() === false) return;
     if (viewId !== "view-submissions") {
@@ -386,12 +410,11 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       } catch (_) {
       }
     }
-    navItems.forEach((nav) => {
-      nav.classList.toggle("active", nav.getAttribute("data-view") === viewId);
-    });
-    views.forEach((view) => {
-      view.classList.toggle("active", view.id === viewId);
-    });
+    selectView(viewId);
+    if (!g3.db || loadPhase !== "ready") {
+      pendingView = viewId;
+      return;
+    }
     const dirtyViews = window.RFUI?.getDirtyViewsSet?.();
     dirtyViews?.delete(viewId);
     try {
@@ -546,7 +569,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       });
     }
   }
-  var RF_OPTIONS_RENDER_VERSION, UI_THEME_OPTIONS, modalScope, workspaceNavScope, g;
+  var RF_OPTIONS_RENDER_VERSION, UI_THEME_OPTIONS, modalScope, workspaceNavScope, g, pendingView, loadPhase;
   var init_navigation_and_modal = __esm({
     "src/modules/options/navigation-and-modal.ts"() {
       "use strict";
@@ -574,6 +597,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       g.UI_THEME_OPTIONS = UI_THEME_OPTIONS;
       g.getModalLifecycleScope = getModalLifecycleScope;
       g.getModalAbortSignal = getModalAbortSignal;
+      loadPhase = "ready";
     }
   });
 
@@ -742,6 +766,73 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
     }
   });
 
+  // src/modules/item-binding.ts
+  function libraryNumber(value) {
+    if (typeof value !== "number" && !(typeof value === "string" && /^[1-9]\d*$/.test(value))) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) && id > 0 ? id : null;
+  }
+  function lookupBoundItem(zotero, key, libraryID) {
+    if (!key || typeof zotero?.Items?.getByLibraryAndKey !== "function") return null;
+    try {
+      const explicit = libraryID != null;
+      const ids = /* @__PURE__ */ new Set([libraryNumber(explicit ? libraryID : zotero.Libraries?.userLibraryID ?? 1)]);
+      if (!explicit) {
+        const libraries = zotero.Libraries?.getAll?.();
+        if (!Array.isArray(libraries) || !libraries.length) return null;
+        for (const library of libraries) {
+          ids.add(libraryNumber(library?.libraryID ?? library?.id));
+        }
+      }
+      let result = null;
+      for (const id of ids) {
+        if (!id) return null;
+        const item = zotero.Items.getByLibraryAndKey(id, key);
+        if (!item) continue;
+        if (result || item.key !== key || libraryNumber(item.libraryID) !== id) return null;
+        result = item;
+      }
+      return result;
+    } catch {
+      return null;
+    }
+  }
+  function hostZotero() {
+    if (typeof Zotero !== "undefined") return Zotero;
+    return typeof window !== "undefined" ? window.Zotero : void 0;
+  }
+  function matchManuscripts(records, item) {
+    const z = hostZotero();
+    const personal = libraryNumber(z?.Libraries?.userLibraryID ?? 1);
+    const id = libraryNumber(item?.libraryID);
+    const key = item?.key;
+    const exact = [], legacy = [], byDoi = [];
+    if (!id || !key) return { matches: [], needsLink: true };
+    const doi = normalized(item.doi ?? item.getField?.("DOI"));
+    for (const m of records) {
+      if (!m || m.zoteroUnbound) continue;
+      const scoped = m.zoteroLibraryID != null;
+      if (scoped && libraryNumber(m.zoteroLibraryID) !== id) continue;
+      if (m.zoteroItemKey === key) (scoped ? exact : legacy).push(m);
+      else if (m.zoteroItemKey === void 0 && (scoped || id === personal) && doi && normalized(m.doi) === doi) {
+        byDoi.push(m);
+      }
+    }
+    if (exact.length) return { matches: exact, needsLink: false };
+    if (legacy.length) {
+      const unique = libraryNumber(lookupBoundItem(z, key)?.libraryID) === id;
+      return { matches: unique ? legacy : [], needsLink: !unique };
+    }
+    return { matches: byDoi, needsLink: false };
+  }
+  var normalized;
+  var init_item_binding = __esm({
+    "src/modules/item-binding.ts"() {
+      "use strict";
+      normalized = (value) => typeof value === "string" ? value.trim().toLowerCase() : "";
+    }
+  });
+
   // src/modules/options/bootstrap-and-actions.ts
   function bindZoteroActionListeners() {
     actionScope?.abort("rebind");
@@ -791,9 +882,12 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
         pendingActionTimerScope?.abort("superseded");
         pendingActionTimerScope = scope.child();
         pendingActionTimerScope.setTimeout(() => {
-          const existingMan = (db?.manuscripts || []).find(
-            (m) => m.zoteroItemKey && m.zoteroItemKey === detail.item.key || detail.item.doi && m.doi && m.doi.toLowerCase() === detail.item.doi.toLowerCase()
-          );
+          const { matches, needsLink } = matchManuscripts(db?.manuscripts || [], detail.item);
+          if (matches.length > 1 || needsLink) {
+            showGlobalToast2(currentLanguage === "zh" ? "请先在稿件工作台核对文献关联。" : "Review item links in the manuscript workspace first.", "info");
+            return;
+          }
+          const existingMan = matches[0];
           const existingSub = existingMan ? (db?.submissions || []).find((s) => s.manuscriptId === existingMan.id) : null;
           if (existingSub && typeof openSubmissionForEditing === "function") {
             openSubmissionForEditing(existingSub.id, { switchView: true, focusEditCenter: true });
@@ -828,7 +922,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       }
     });
     scope.on(window, "researchflow:prefs-updated", (e) => {
-      if (!e.detail) return;
+      if (!e.detail || !db) return;
       if (e.detail.language && (e.detail.language === "zh" || e.detail.language === "en")) {
         currentLanguage = e.detail.language;
         if (db?.settings?.profile) db.settings.profile.language = currentLanguage;
@@ -849,19 +943,31 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
     });
   }
   async function initializeWorkspace() {
-    if (!window.storage) {
-      console.error("Storage engine not loaded!");
-      return;
-    }
     bootstrapScope?.abort("reinit");
     const scope = createLifecycleScope();
     bootstrapScope = scope;
-    db = await window.storage.loadAll();
-    const normalizedStatuses = normalizeSubmissionStatuses(db);
-    const cleanedPublicationLinks = clearUnacceptedPublicationLinks(db);
-    const syncedManuscripts = syncManuscriptStatusesFromSubmissions(db);
-    if (normalizedStatuses || cleanedPublicationLinks || syncedManuscripts) {
-      await window.storage.saveAll(db);
+    currentLanguage = resolvePreferredLanguage();
+    setWorkspacePhase("loading");
+    try {
+      if (!window.storage) throw new Error("Storage engine not loaded");
+      const loaded = await window.storage.loadAll();
+      if (scope.aborted) return;
+      if (!Array.isArray(loaded?.manuscripts) || !Array.isArray(loaded?.submissions)) {
+        throw new Error("Incomplete workspace data");
+      }
+      const normalizedStatuses = normalizeSubmissionStatuses(loaded);
+      const cleanedPublicationLinks = clearUnacceptedPublicationLinks(loaded);
+      const syncedManuscripts = syncManuscriptStatusesFromSubmissions(loaded);
+      if (normalizedStatuses || cleanedPublicationLinks || syncedManuscripts) {
+        await window.storage.saveAll(loaded);
+        if (scope.aborted) return;
+      }
+      db = loaded;
+    } catch (error) {
+      if (scope.aborted) return;
+      setWorkspacePhase("failed");
+      console.error("[PaperFlow] Workspace load failed", error);
+      return;
     }
     currentLanguage = resolvePreferredLanguage();
     applyThemePreference(db?.settings?.profile?.theme);
@@ -878,9 +984,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       }
     }
     const defaultTab = typeof ZoteroBridge !== "undefined" ? ZoteroBridge.getPref("defaultView", "view-dashboard") : "view-dashboard";
-    if (defaultTab && defaultTab !== "view-dashboard") {
-      activateWorkspaceView(defaultTab);
-    }
+    resumeWorkspaceNavigation(defaultTab);
     applyLanguage();
     if (typeof window.initializePipelineViewMode === "function") {
       window.initializePipelineViewMode();
@@ -938,6 +1042,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
   var init_bootstrap_and_actions = __esm({
     "src/modules/options/bootstrap-and-actions.ts"() {
       "use strict";
+      init_item_binding();
       init_navigation_and_modal();
       init_autosave_and_editor();
       init_lifecycle();
@@ -954,9 +1059,7 @@ const RF_OPTIONS_RENDER_VERSION = '17.0.11';
       init_autosave_and_editor();
       init_bootstrap_and_actions();
       bindZoteroActionListeners();
-      document.addEventListener("DOMContentLoaded", () => {
-        initializeWorkspace();
-      });
+      document.addEventListener("DOMContentLoaded", initializeWorkspace, { once: true });
       bindModalAndNavListeners();
       var optionsExports = {
         RF_OPTIONS_RENDER_VERSION,
